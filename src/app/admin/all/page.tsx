@@ -1,6 +1,10 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import {
+  AdminRequiredBanner,
+  useAdminAuth,
+} from "@/components/AdminAuthProvider";
 import NavBar from "@/components/navbar/NavBar";
 import Footer from "@/components/footer/Footer";
 import { Input } from "@/components/ui/input";
@@ -37,6 +41,7 @@ interface Ingredient {
   aliases?: string[];
   provenance?: string;
   comment?: string;
+  updatedAt?: string;
 }
 
 interface ApiResponse {
@@ -47,6 +52,7 @@ interface ApiResponse {
 }
 
 export default function IngredientsPage() {
+  const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -119,6 +125,10 @@ export default function IngredientsPage() {
 
   const handleDeleteSelected = async () => {
     if (!selectedIds.size) return;
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     if (
       !confirm(
         `Delete ${selectedIds.size} ingredient(s)? This cannot be undone.`,
@@ -127,36 +137,49 @@ export default function IngredientsPage() {
       return;
 
     try {
-      await Promise.all(
+      const results = await Promise.all(
         Array.from(selectedIds).map((id) =>
-          fetch(`/api/ingredients/${id}`, { method: "DELETE" }),
+          adminFetch(`/api/ingredients/${id}`, { method: "DELETE" }),
         ),
       );
+      if (results.some((r) => r.status === 401)) return;
+      if (results.some((r) => !r.ok)) {
+        throw new Error("Failed to delete one or more ingredients.");
+      }
       setIngredients((prev) => prev.filter((row) => !selectedIds.has(row.id)));
       setSelectedIds(new Set());
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to delete some items.");
+      alert(err.message || "Failed to delete some items.");
     }
   };
 
   const handleEnhanceSelected = async () => {
     if (!selectedIds.size) return;
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     if (!confirm(`Enhance ${selectedIds.size} ingredient(s) using AI?`)) return;
 
     try {
-      const res = await fetch(`/api/ingredients/enhance`, {
+      const res = await adminFetch(`/api/ingredients/enhance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: Array.from(selectedIds) }),
       });
 
-      if (!res.ok) throw new Error("Enhancement failed");
-      const data = await res.json();
+      if (res.status === 401) return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.detail || data?.message || data?.error || "Enhancement failed",
+        );
+      }
 
       setIngredients((prev) =>
         prev.map((row) =>
-          data.enriched[row.id] ? data.enriched[row.id] : row,
+          data.enriched?.[row.id] ? data.enriched[row.id] : row,
         ),
       );
       alert("Enhancement completed successfully!");
@@ -169,6 +192,10 @@ export default function IngredientsPage() {
 
   // --- Inline Edit Handlers ---
   const startEditing = (ingredient: Ingredient) => {
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     setEditingId(ingredient.id);
     setEditFormData(ingredient);
   };
@@ -180,6 +207,10 @@ export default function IngredientsPage() {
 
   const handleSaveRow = async () => {
     if (!editingId) return;
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
 
     try {
       // Ensure array fields are formatted correctly if they were edited as comma-separated strings
@@ -193,33 +224,59 @@ export default function IngredientsPage() {
 
       const flavorVal = editFormData.flavorProfile || editFormData.flavor_profile;
 
-      const payload = {
-        ...editFormData,
-        country: formatArray(editFormData.country),
-        cuisine: formatArray(editFormData.cuisine),
-        region: formatArray(editFormData.region),
-        flavor_profile: formatArray(flavorVal),
-        flavorProfile: formatArray(flavorVal),
-        aliases: formatArray(editFormData.aliases),
+      const payload: Record<string, any> = {
+        ...(editFormData.name ? { name: editFormData.name } : {}),
+        ...(editFormData.country !== undefined
+          ? { country: formatArray(editFormData.country) }
+          : {}),
+        ...(editFormData.cuisine !== undefined
+          ? { cuisine: formatArray(editFormData.cuisine) }
+          : {}),
+        ...(editFormData.region !== undefined
+          ? { region: formatArray(editFormData.region) }
+          : {}),
+        ...(flavorVal !== undefined
+          ? { flavorProfile: formatArray(flavorVal) }
+          : {}),
+        ...(editFormData.aliases !== undefined
+          ? { aliases: formatArray(editFormData.aliases) }
+          : {}),
+        ...(editFormData.updatedAt
+          ? { expectedUpdatedAt: editFormData.updatedAt }
+          : {}),
       };
 
-      const res = await fetch(`/api/ingredients/${editingId}`, {
+      const res = await adminFetch(`/api/ingredients/${editingId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Failed to update");
+      if (res.status === 401) return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.detail || data?.message || data?.error || "Failed to update",
+        );
+      }
 
       // Update local state
       setIngredients((prev) =>
-        prev.map((i) => (i.id === editingId ? { ...i, ...payload } : i)),
+        prev.map((i) =>
+          i.id === editingId
+            ? {
+                ...i,
+                ...payload,
+                updatedAt: data?.ingredient?.updatedAt || data?.updatedAt || i.updatedAt,
+              }
+            : i,
+        ),
       );
       setEditingId(null);
       setEditFormData({});
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to save ingredient.");
+      alert(err.message || "Failed to save ingredient.");
     }
   };
 
@@ -256,6 +313,8 @@ export default function IngredientsPage() {
       <NavBar />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-8 flex flex-col gap-6">
+        <AdminRequiredBanner message="Sign in with your FoodRepo admin API key to edit, enrich, or delete ingredients." />
+
         {/* Header & Actions */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="space-y-1">
@@ -267,24 +326,26 @@ export default function IngredientsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="destructive"
-              disabled={selectedIds.size === 0}
-              onClick={handleDeleteSelected}
-              className="w-full md:w-auto"
-            >
-              <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedIds.size})
-            </Button>
-            <Button
-              variant="default"
-              disabled={selectedIds.size === 0}
-              onClick={handleEnhanceSelected}
-              className="w-full md:w-auto bg-primary hover:bg-primary/90"
-            >
-              <Wand2 className="mr-2 h-4 w-4" /> Enhance ({selectedIds.size})
-            </Button>
-          </div>
+          {isAdmin && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="destructive"
+                disabled={selectedIds.size === 0}
+                onClick={handleDeleteSelected}
+                className="w-full md:w-auto cursor-pointer"
+              >
+                <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedIds.size})
+              </Button>
+              <Button
+                variant="default"
+                disabled={selectedIds.size === 0}
+                onClick={handleEnhanceSelected}
+                className="w-full md:w-auto bg-primary hover:bg-primary/90 cursor-pointer"
+              >
+                <Wand2 className="mr-2 h-4 w-4" /> Enhance ({selectedIds.size})
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Search Bar */}

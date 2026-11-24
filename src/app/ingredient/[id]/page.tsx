@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Footer from "@/components/footer/Footer";
+import { useAdminAuth } from "@/components/AdminAuthProvider";
 import IngredientGraphExplorer from "@/components/IngredientGraphExplorer";
 import NutritionFacts from "@/components/NutritionFacts";
 import NavBar from "@/components/navbar/NavBar";
@@ -38,6 +39,7 @@ import type { RelationItem } from "@/types/types";
 export default function IngredientPage() {
   const { id } = useParams();
   const router = useRouter();
+  const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
 
   // Core Ingredient State
   const [ingredient, setIngredient] = useState<any>(null);
@@ -48,6 +50,7 @@ export default function IngredientPage() {
   >(null);
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [isFetchingImage, setIsFetchingImage] = useState(false);
+  const [imgLoadFailed, setImgLoadFailed] = useState(false);
 
   // Pricing & Product State (Passed to Child Component)
   const [products, setProducts] = useState<any[]>([]);
@@ -79,6 +82,7 @@ export default function IngredientPage() {
         throw new Error(data?.error || "Ingredient not found");
       }
       setIngredient(data.ingredient);
+      setImgLoadFailed(false);
     } catch (err) {
       console.error(err);
       setError(true);
@@ -114,13 +118,22 @@ export default function IngredientPage() {
 
   // --- Action: Fetch/Refresh Image ---
   const handleImageAction = async () => {
+    if (!isAdmin) {
+      openLoginModal(() => {
+        void handleImageAction();
+      });
+      return;
+    }
+
     setIsFetchingImage(true);
     try {
-      const res = await fetch(`/api/ingredients/enhance/image`, {
+      const res = await adminFetch(`/api/ingredients/enhance/image`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
+
+      if (res.status === 401) return;
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
@@ -142,14 +155,19 @@ export default function IngredientPage() {
   };
 
   const handleEnhance = async () => {
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     if (!confirm(`Run AI enrichment on ${ingredient.name}?`)) return;
     setIsEnhancing(true);
     try {
-      const res = await fetch(`/api/ingredients/enhance`, {
+      const res = await adminFetch(`/api/ingredients/enhance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: [id] }),
       });
+      if (res.status === 401) return;
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
         throw new Error(
@@ -210,11 +228,11 @@ export default function IngredientPage() {
             Back to results
           </Button>
 
-          {!loading && ingredient && (
+          {!loading && ingredient && isAdmin && (
             <Button
               onClick={handleEnhance}
               disabled={isEnhancing}
-              className="bg-primary hover:bg-primary/90 shadow-sm"
+              className="bg-primary hover:bg-primary/90 shadow-sm cursor-pointer"
             >
               {isEnhancing ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -435,58 +453,70 @@ export default function IngredientPage() {
                   <div className="columns-1 md:columns-2 lg:columns-3 gap-6 [column-fill:_balance]">
                     {/* Image Card */}
                     <div className="break-inside-avoid mb-6 space-y-2">
-                      {ingredient.image?.url ? (
+                      {ingredient.image?.url && !imgLoadFailed ? (
                         <div className="relative group">
                           <div className="rounded-2xl overflow-hidden border bg-muted shadow-sm ring-1 ring-border/50">
                             <img
                               src={ingredient.image.url}
                               alt={ingredient.name}
+                              onError={() => setImgLoadFailed(true)}
                               className="w-full h-auto object-cover aspect-square lg:aspect-[4/3]"
                             />
                           </div>
-                          {/* Refresh Overlay Button */}
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            onClick={handleImageAction}
-                            disabled={isFetchingImage}
-                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 backdrop-blur-sm"
-                          >
-                            {isFetchingImage ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <RefreshCw className="h-4 w-4" />
-                            )}
-                          </Button>
+                          {/* Refresh Overlay Button (Admin Only) */}
+                          {isAdmin && (
+                            <Button
+                              variant="secondary"
+                              size="icon"
+                              onClick={handleImageAction}
+                              disabled={isFetchingImage}
+                              title="Refresh ingredient image"
+                              className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 backdrop-blur-sm cursor-pointer"
+                            >
+                              {isFetchingImage ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <RefreshCw className="h-4 w-4" />
+                              )}
+                            </Button>
+                          )}
                         </div>
                       ) : (
                         <div className="rounded-2xl border-2 border-dashed flex flex-col items-center justify-center aspect-square lg:aspect-[4/3] bg-muted/30 gap-4 p-6 text-center">
                           <ImageIcon className="h-10 w-10 text-muted-foreground/50" />
                           <div className="space-y-1">
                             <p className="text-sm font-medium text-muted-foreground">
-                              No image available
+                              {imgLoadFailed
+                                ? "Image unavailable"
+                                : "No image available"}
                             </p>
-                            <p className="text-xs text-muted-foreground/70">
-                              Fetch a context-aware image from Wikidata.
-                            </p>
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleImageAction}
-                            disabled={isFetchingImage}
-                            className="mt-2"
-                          >
-                            {isFetchingImage ? (
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                              <Search className="mr-2 h-4 w-4" />
+                            {isAdmin && (
+                              <p className="text-xs text-muted-foreground/70">
+                                Fetch a context-aware culinary image.
+                              </p>
                             )}
-                            Fetch Image
-                          </Button>
+                          </div>
+                          {isAdmin && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={handleImageAction}
+                              disabled={isFetchingImage}
+                              className="mt-2 cursor-pointer"
+                            >
+                              {isFetchingImage ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              ) : imgLoadFailed ? (
+                                <RefreshCw className="mr-2 h-4 w-4" />
+                              ) : (
+                                <Search className="mr-2 h-4 w-4" />
+                              )}
+                              {imgLoadFailed ? "Refresh Image" : "Fetch Image"}
+                            </Button>
+                          )}
                         </div>
                       )}
-                      {ingredient.image?.author && (
+                      {ingredient.image?.author && !imgLoadFailed && (
                         <div className="flex items-start gap-2 text-xs text-muted-foreground px-1">
                           <ImageIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                           <span
@@ -729,12 +759,14 @@ export default function IngredientPage() {
                 <NutritionFacts
                   ingredientId={id as string}
                   ingredientName={ingredient.name}
+                  expectedUpdatedAt={ingredient.updatedAt}
                   nutrition={ingredient.nutrition || null}
-                  onLinkSuccess={(fdcId, nutritionData) => {
+                  onLinkSuccess={(fdcId, nutritionData, nextUpdatedAt) => {
                     setIngredient((prev: any) => ({
                       ...prev,
                       fdcId,
                       nutrition: nutritionData,
+                      ...(nextUpdatedAt ? { updatedAt: nextUpdatedAt } : {}),
                     }));
                   }}
                 />

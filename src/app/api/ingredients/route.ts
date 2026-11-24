@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { FOODREPO_API_BASE } from "@/lib/api-config";
+import { FOODREPO_API_BASE, getForwardedAdminHeaders } from "@/lib/api-config";
 import { fetchFromBackendApi, jsonResponse } from "@/lib/backend-client";
 
 const NESTJS_API_BASE = FOODREPO_API_BASE;
@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        ...getForwardedAdminHeaders(req),
       },
       body: JSON.stringify(payload),
     });

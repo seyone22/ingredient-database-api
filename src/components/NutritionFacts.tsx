@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useAdminAuth } from "@/components/AdminAuthProvider";
 import {
   Dialog,
   DialogContent,
@@ -46,19 +47,23 @@ interface NutritionData {
 interface NutritionFactsProps {
   ingredientId: string;
   ingredientName: string;
+  expectedUpdatedAt?: string | number;
   nutrition: NutritionData | null;
   onLinkSuccess: (
     fdcId: number | null,
     nutritionData: NutritionData | null,
+    nextUpdatedAt?: string,
   ) => void;
 }
 
 export default function NutritionFacts({
   ingredientId,
   ingredientName,
+  expectedUpdatedAt,
   nutrition,
   onLinkSuccess,
 }: NutritionFactsProps) {
+  const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<NutritionData[]>([]);
@@ -113,6 +118,10 @@ export default function NutritionFacts({
   };
 
   const openSearchModal = () => {
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     setIsModalOpen(true);
     const initial = ingredientName?.trim() || "";
     setSearchQuery(initial);
@@ -122,18 +131,39 @@ export default function NutritionFacts({
   };
 
   const handleLink = async (food: NutritionData | null) => {
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     setLinking(true);
     setError(null);
     try {
-      const res = await fetch(`/api/ingredients/${ingredientId}`, {
+      const res = await adminFetch(`/api/ingredients/${ingredientId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fdcId: food ? food.fdcId : null }),
+        body: JSON.stringify({
+          fdcId: food ? food.fdcId : null,
+          ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+        }),
       });
 
-      if (!res.ok) throw new Error("Failed to update ingredient link");
+      if (res.status === 401) return;
 
-      onLinkSuccess(food ? food.fdcId : null, food);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.detail ||
+            data?.message ||
+            data?.error ||
+            "Failed to update ingredient link",
+        );
+      }
+
+      onLinkSuccess(
+        food ? food.fdcId : null,
+        food,
+        data?.ingredient?.updatedAt || data?.updatedAt,
+      );
       setIsModalOpen(false);
       setSearchQuery("");
       setSearchResults([]);
@@ -208,18 +238,20 @@ export default function NutritionFacts({
           <div className="space-y-1">
             <CardTitle className="text-lg">No Nutrition Data Linked</CardTitle>
             <CardDescription className="max-w-md">
-              Linking a USDA SR Legacy nutrition profile will enable
-              macronutrient breakdown visualizers and health/allergen warning
-              indicators.
+              {isAdmin
+                ? "Linking a USDA SR Legacy nutrition profile will enable macronutrient breakdown visualizers and health/allergen warning indicators."
+                : "No USDA standard reference nutrition profile has been linked to this ingredient yet."}
             </CardDescription>
           </div>
-          <Button
-            onClick={openSearchModal}
-            className="flex items-center gap-2"
-          >
-            <LinkIcon className="h-4 w-4" />
-            Link USDA Profile
-          </Button>
+          {isAdmin && (
+            <Button
+              onClick={openSearchModal}
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <LinkIcon className="h-4 w-4" />
+              Link USDA Profile
+            </Button>
+          )}
         </CardContent>
 
         {/* Modal for search */}
@@ -268,24 +300,27 @@ export default function NutritionFacts({
             </span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={openSearchModal}
-          >
-            Change Link
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            className="p-2"
-            onClick={() => handleLink(null)}
-            title="Unlink Nutrition Profile"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
+        {isAdmin && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={openSearchModal}
+              className="cursor-pointer"
+            >
+              Change Link
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              className="p-2 cursor-pointer"
+              onClick={() => handleLink(null)}
+              title="Unlink Nutrition Profile"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-2 pb-6">

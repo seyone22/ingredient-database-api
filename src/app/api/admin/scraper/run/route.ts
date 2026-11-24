@@ -1,13 +1,14 @@
-import { NextRequest, NextResponse } from "next/server";
-
-const NESTJS_API_BASE =
-  process.env.FOODREPO_API_URL || "https://foodapi.seyone.dev/api/v1";
+import { type NextRequest, NextResponse } from "next/server";
+import { FOODREPO_API_BASE, getForwardedAdminHeaders } from "@/lib/api-config";
 
 export async function POST(req: NextRequest) {
   try {
-    const res = await fetch(`${NESTJS_API_BASE}/admin/scraper/run`, {
+    const res = await fetch(`${FOODREPO_API_BASE}/admin/scraper/run`, {
       method: "POST",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...getForwardedAdminHeaders(req),
+      },
     });
     const data = await res.json();
     return NextResponse.json(data, {

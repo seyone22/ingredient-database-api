@@ -1,19 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
-
-const NESTJS_API_BASE =
-  process.env.FOODREPO_API_URL || "https://foodapi.seyone.dev/api/v1";
+import { type NextRequest, NextResponse } from "next/server";
+import { FOODREPO_API_BASE, getForwardedAdminHeaders } from "@/lib/api-config";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
     const backendRes = await fetch(
-      `${NESTJS_API_BASE}/ingredients/enhance/image`,
+      `${FOODREPO_API_BASE}/ingredients/enhance/image`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
+          ...getForwardedAdminHeaders(req),
         },
         body: JSON.stringify(body),
       },

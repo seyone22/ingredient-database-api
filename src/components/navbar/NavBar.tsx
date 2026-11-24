@@ -4,20 +4,24 @@ import {
   ArrowDownToLine,
   BarChart3,
   Database,
+  KeyRound,
   LayoutDashboard,
   Link2,
+  Lock,
   Package,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { cn } from "@/lib/utils";
 import styles from "./NavBar.module.css";
 
 export default function NavBar() {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
+  const { isAdmin, isHydrated, openLoginModal } = useAdminAuth();
 
   const toggleMenu = () => {
     setIsOpen(!isOpen);
@@ -116,30 +120,98 @@ export default function NavBar() {
                   Docs
                 </Link>
               </li>
+              {isHydrated && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      openLoginModal();
+                    }}
+                    className={cn(
+                      "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border",
+                      isAdmin
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+                        : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20",
+                    )}
+                    title={
+                      isAdmin
+                        ? "Admin mode active (click to manage)"
+                        : "Sign in with Admin API key"
+                    }
+                  >
+                    {isAdmin ? (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Admin</span>
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>Admin Login</span>
+                      </>
+                    )}
+                  </button>
+                </li>
+              )}
             </>
           ) : (
-            publicLinks.map((link) => {
-              const isActive = pathname === link.href;
-              const isExternal = link.href.startsWith("http");
-              return (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    target={isExternal ? "_blank" : undefined}
-                    rel={isExternal ? "noopener noreferrer" : undefined}
-                    onClick={() => setIsOpen(false)}
+            <>
+              {publicLinks.map((link) => {
+                const isActive = pathname === link.href;
+                const isExternal = link.href.startsWith("http");
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      target={isExternal ? "_blank" : undefined}
+                      rel={isExternal ? "noopener noreferrer" : undefined}
+                      onClick={() => setIsOpen(false)}
+                      className={cn(
+                        "px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 inline-block",
+                        isActive
+                          ? "text-foreground font-semibold bg-muted/80 shadow-xs"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted/70",
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                );
+              })}
+              {isHydrated && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      openLoginModal();
+                    }}
                     className={cn(
-                      "px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 inline-block",
-                      isActive
-                        ? "text-foreground font-semibold bg-muted/80 shadow-xs"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/70",
+                      "inline-flex items-center gap-1.5 rounded-lg transition-all duration-150 cursor-pointer",
+                      isAdmin
+                        ? "px-2.5 py-1.5 text-xs font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+                        : "p-1.5 text-muted-foreground/70 hover:text-foreground hover:bg-muted/70",
                     )}
+                    title={
+                      isAdmin
+                        ? "Admin mode active (click to manage)"
+                        : "Admin login"
+                    }
+                    aria-label={isAdmin ? "Manage admin session" : "Admin login"}
                   >
-                    {link.label}
-                  </Link>
+                    {isAdmin ? (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Admin</span>
+                      </>
+                    ) : (
+                      <Lock className="w-4 h-4" />
+                    )}
+                  </button>
                 </li>
-              );
-            })
+              )}
+            </>
           )}
         </ul>
       </nav>

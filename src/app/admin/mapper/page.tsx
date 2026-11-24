@@ -1,6 +1,10 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import {
+  AdminRequiredBanner,
+  useAdminAuth,
+} from "@/components/AdminAuthProvider";
 import NavBar from "@/components/navbar/NavBar";
 import Footer from "@/components/footer/Footer";
 import { Button } from "@/components/ui/button";
@@ -49,6 +53,7 @@ interface Product {
 }
 
 export default function MapperPage() {
+  const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [product, setProduct] = useState<Product | null>(null);
@@ -108,10 +113,14 @@ export default function MapperPage() {
   // Handle Match Submission
   const handleMatch = async () => {
     if (!product || !selectedIngredient) return;
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     setActionLoading(true);
 
     try {
-      await fetch("/api/mapping/create", {
+      const res = await adminFetch("/api/mapping/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -119,10 +128,20 @@ export default function MapperPage() {
           ingredientId: selectedIngredient.id,
         }),
       });
+      if (res.status === 401) return;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData?.detail ||
+            errData?.message ||
+            errData?.error ||
+            "Failed to map ingredient.",
+        );
+      }
       await fetchRandomProduct();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Mapping failed", error);
-      alert("Failed to map ingredient.");
+      alert(error.message || "Failed to map ingredient.");
     } finally {
       setActionLoading(false);
     }
@@ -142,6 +161,8 @@ export default function MapperPage() {
       <NavBar />
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-12 flex flex-col gap-8">
+        <AdminRequiredBanner message="Sign in with your FoodRepo admin API key to save product-to-ingredient mappings." />
+
         {/* Header */}
         <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">

@@ -12,7 +12,11 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  AdminRequiredBanner,
+  useAdminAuth,
+} from "@/components/AdminAuthProvider";
 import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
@@ -38,14 +42,23 @@ import CalendarHeatmap from "react-calendar-heatmap";
 import { Tooltip } from "react-tooltip";
 
 export default function IngestDashboard() {
+  const { isAdmin, isHydrated, openLoginModal, adminFetch } = useAdminAuth();
   const [logs, setLogs] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isTriggering, setIsTriggering] = useState(false);
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
+    if (!isAdmin) {
+      setLogs([]);
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await fetch("/api/admin/logs?type=SCRAPE_RUN&limit=1000");
+      const res = await adminFetch(
+        "/api/admin/logs?type=SCRAPE_RUN&limit=1000",
+      );
+      if (!res.ok) return;
       const data = await res.json();
       setLogs(data.logs || []);
     } catch (error) {
@@ -53,9 +66,9 @@ export default function IngestDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isAdmin, adminFetch]);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/stats");
       if (res.ok) {
@@ -65,12 +78,13 @@ export default function IngestDashboard() {
     } catch (error) {
       console.error("Failed to fetch stats", error);
     }
-  };
+  }, []);
 
   useEffect(() => {
+    if (!isHydrated) return;
     fetchLogs();
     fetchStats();
-  }, []);
+  }, [isHydrated, fetchLogs, fetchStats]);
 
   // Process logs for the heatmap (last 1 year)
   const heatmapData = React.useMemo(() => {
@@ -175,6 +189,10 @@ export default function IngestDashboard() {
   }, [sourceStats]);
 
   const handleManualTrigger = async () => {
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     if (
       !confirm(
         "Are you sure you want to trigger a manual supermarket ingest? This will spin up the scrapers.",
@@ -183,12 +201,23 @@ export default function IngestDashboard() {
       return;
     setIsTriggering(true);
     try {
-      const res = await fetch("/api/admin/scraper/run", { method: "POST" });
-      if (!res.ok) throw new Error("Trigger failed");
+      const res = await adminFetch("/api/admin/scraper/run", {
+        method: "POST",
+      });
+      if (res.status === 401) return;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData?.detail ||
+            errData?.message ||
+            errData?.error ||
+            "Trigger failed",
+        );
+      }
       alert("Scraper pipeline initiated successfully.");
       fetchLogs();
-    } catch (err) {
-      alert("Failed to start scraper. Check server logs.");
+    } catch (err: any) {
+      alert(err.message || "Failed to start scraper. Check server logs.");
     } finally {
       setIsTriggering(false);
     }
@@ -205,6 +234,8 @@ export default function IngestDashboard() {
     <div className="min-h-screen flex flex-col bg-background font-sans antialiased">
       <NavBar />
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-8 flex flex-col gap-8">
+        <AdminRequiredBanner message="Sign in with your FoodRepo admin API key to view audit logs and trigger manual supermarket scraper runs." />
+
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b pb-6">
           <div>
@@ -215,19 +246,21 @@ export default function IngestDashboard() {
               "Them bitches don't know what hit em."
             </p>
           </div>
-          <Button
-            size="lg"
-            onClick={handleManualTrigger}
-            disabled={isTriggering || loading}
-            className="bg-primary hover:bg-primary/90 font-bold px-8 shadow-lg"
-          >
-            {isTriggering ? (
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            ) : (
-              <Play className="mr-2 h-5 w-5 fill-current" />
-            )}
-            Trigger Unified Ingest
-          </Button>
+          {isAdmin && (
+            <Button
+              size="lg"
+              onClick={handleManualTrigger}
+              disabled={isTriggering || loading}
+              className="bg-primary hover:bg-primary/90 font-bold px-8 shadow-lg cursor-pointer"
+            >
+              {isTriggering ? (
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+              ) : (
+                <Play className="mr-2 h-5 w-5 fill-current" />
+              )}
+              Trigger Unified Ingest
+            </Button>
+          )}
         </div>
 
         {/* Heatmap Section */}

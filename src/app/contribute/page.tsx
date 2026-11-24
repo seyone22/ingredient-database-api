@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import {
+  AdminRequiredBanner,
+  useAdminAuth,
+} from "@/components/AdminAuthProvider";
 import Navbar from "@/components/navbar/NavBar";
 import Footer from "@/components/footer/Footer";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 
 export default function ContributePage() {
+  const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<{
     type: "success" | "error" | null;
@@ -43,11 +48,15 @@ export default function ContributePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); // Prevent standard page reload
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     setLoading(true);
     setStatus({ type: null, message: "" });
 
     try {
-      const res = await fetch("/api/ingredients", {
+      const res = await adminFetch("/api/ingredients", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -164,6 +173,8 @@ export default function ContributePage() {
               Only the ingredient name is required. Any missing culinary details, origins, flavor profiles, and photography are automatically enriched by AI in the background.
             </p>
           </div>
+
+          <AdminRequiredBanner message="Sign in with your FoodRepo admin API key to add new canonical ingredients." />
 
           <Card className="border-border/50 shadow-sm">
             <CardContent className="p-6 sm:p-8">

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useAdminAuth } from "@/components/AdminAuthProvider";
 import ProductHistoryModal from "@/components/PriceHistoryModal";
 import ProductSparkline from "@/components/ProductSparkline";
 import { Badge } from "@/components/ui/badge";
@@ -124,6 +125,7 @@ export default function RetailProductsPricing({
   resolvedFrom,
   onRefreshProducts,
 }: RetailProductsPricingProps) {
+  const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
   const [isMappingOpen, setIsMappingOpen] = useState(false);
   const [imgErrorMap, setImgErrorMap] = useState<Record<string, boolean>>({});
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -145,10 +147,14 @@ export default function RetailProductsPricing({
   );
 
   const handleUnlink = async (productId: string) => {
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     if (!confirm("Remove this product link from this ingredient?")) return;
     setUnlinkingProductId(productId);
     try {
-      const res = await fetch("/api/mapping/unlink", {
+      const res = await adminFetch("/api/mapping/unlink", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -156,7 +162,16 @@ export default function RetailProductsPricing({
           ingredientId,
         }),
       });
-      if (!res.ok) throw new Error("Failed to unlink product");
+      if (res.status === 401) return;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData.detail ||
+            errData.message ||
+            errData.error ||
+            "Failed to unlink product",
+        );
+      }
       await onRefreshProducts();
     } catch (err: any) {
       console.error(err);
@@ -321,10 +336,14 @@ export default function RetailProductsPricing({
   }, [debouncedQuery]);
 
   const handleCreateMapping = async () => {
+    if (!isAdmin) {
+      openLoginModal();
+      return;
+    }
     if (selectedProductIds.size === 0) return;
     setIsMappingLoading(true);
     try {
-      const res = await fetch("/api/mapping/create", {
+      const res = await adminFetch("/api/mapping/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -333,6 +352,7 @@ export default function RetailProductsPricing({
           override: true,
         }),
       });
+      if (res.status === 401) return;
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(
@@ -368,18 +388,19 @@ export default function RetailProductsPricing({
             <span className="text-primary font-medium">{ingredientName}</span>
           </p>
         </div>
-        <Sheet open={isMappingOpen} onOpenChange={setIsMappingOpen}>
-          <SheetTrigger
-            render={
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-primary/50 text-primary cursor-pointer hover:bg-primary/10"
-              >
-                <Plus className="mr-2 h-4 w-4" /> Map Products
-              </Button>
-            }
-          />
+        {isAdmin && (
+          <Sheet open={isMappingOpen} onOpenChange={setIsMappingOpen}>
+            <SheetTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-primary/50 text-primary cursor-pointer hover:bg-primary/10"
+                >
+                  <Plus className="mr-2 h-4 w-4" /> Map Products
+                </Button>
+              }
+            />
           <SheetContent
             side="right"
             className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl h-full flex flex-col p-0 gap-0"
@@ -654,6 +675,7 @@ export default function RetailProductsPricing({
             </div>
           </SheetContent>
         </Sheet>
+        )}
       </div>
 
       {resolvedFrom && (
@@ -1020,20 +1042,22 @@ export default function RetailProductsPricing({
                               </a>
                             </Button>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-                            title="Unlink product"
-                            disabled={unlinkingProductId === product.id}
-                            onClick={() => handleUnlink(product.id)}
-                          >
-                            {unlinkingProductId === product.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-destructive" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
+                          {isAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                              title="Unlink product"
+                              disabled={unlinkingProductId === product.id}
+                              onClick={() => handleUnlink(product.id)}
+                            >
+                              {unlinkingProductId === product.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-destructive" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
