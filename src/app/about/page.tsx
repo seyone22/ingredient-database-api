@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import NavBar from "@/components/navbar/NavBar";
 import Footer from "@/components/footer/Footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mail } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "About FoodRepo",
+  description:
+    "About FoodRepo: an open culinary ingredient database tracking live Sri Lankan supermarket prices across Keells, Cargills, Arpico, SPAR, and Glomark alongside USDA nutrition data.",
+  alternates: { canonical: "/about" },
+};
 
 export default function About() {
   return (

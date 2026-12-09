@@ -40,11 +40,12 @@ export default function NavBar() {
   ];
 
   const publicLinks = [
-    { href: "/recipe-pricing", label: "Recipe Pricing" },
-    { href: "/documentation", label: "Documentation" },
-    { href: "/contribute", label: "Contribute" },
+    { href: "/prices", label: "Prices Today" },
+    { href: "/movers", label: "Movers" },
+    { href: "/recipes", label: "Recipes" },
+    { href: "/recipe-pricing", label: "Calculator" },
+    { href: "/documentation", label: "Docs" },
     { href: "/about", label: "About" },
-    { href: "/admin", label: "Stats" },
   ];
 
   return (

@@ -1,792 +1,371 @@
-"use client";
-
+import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
+import { cache } from "react";
+import { fetchFromBackendApi } from "@/lib/backend-client";
 import {
-  ArrowLeft,
-  Globe,
-  Image as ImageIcon,
-  Info,
-  Leaf,
-  Loader2,
-  RefreshCw,
-  Scale,
-  Search,
-  Sparkles,
-  Utensils,
-  Wand2,
-} from "lucide-react";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
-import Footer from "@/components/footer/Footer";
-import { useAdminAuth } from "@/components/AdminAuthProvider";
-import IngredientGraphExplorer from "@/components/IngredientGraphExplorer";
-import NutritionFacts from "@/components/NutritionFacts";
-import NavBar from "@/components/navbar/NavBar";
-import RetailProductsPricing from "@/components/RetailProductsPricing";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { getKitchenConversions } from "@/utils/calculators";
-import type { RelationItem } from "@/types/types";
+  getLocalNames,
+  getPrimaryLocalName,
+  isUuid,
+  slugifyIngredient,
+} from "@/lib/ingredient-seo";
+import IngredientPageClient from "./IngredientPageClient";
 
-export default function IngredientPage() {
-  const { id } = useParams();
-  const router = useRouter();
-  const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
+export const revalidate = 3600;
 
-  // Core Ingredient State
-  const [ingredient, setIngredient] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [errorType, setErrorType] = useState<
-    "not_found" | "service_unavailable" | null
-  >(null);
-  const [isEnhancing, setIsEnhancing] = useState(false);
-  const [isFetchingImage, setIsFetchingImage] = useState(false);
-  const [imgLoadFailed, setImgLoadFailed] = useState(false);
+interface IngredientApiPayload {
+  ingredient?: any;
+  error?: string;
+  isWakingUp?: boolean;
+}
 
-  // Pricing & Product State (Passed to Child Component)
-  const [products, setProducts] = useState<any[]>([]);
-  const [categories, setCategories] = useState<
-    { id: string; name: string; count: number }[] | null
-  >(null);
-  const [resolvedFrom, setResolvedFrom] = useState<{
+interface SearchApiPayload {
+  results?: any[];
+}
+
+interface PriceApiPayload {
+  products?: any[];
+  prices?: any[];
+  categories?: { id: string; name: string; count: number }[] | null;
+  resolvedFrom?: {
     id?: string;
     ingredient: string;
     relation: string;
     level?: number;
-  } | null>(null);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+  } | null;
+}
 
-  const fetchIngredient = async () => {
-    setLoading(true);
-    setError(false);
-    setErrorType(null);
-    try {
-      const res = await fetch(`/api/ingredients/${id}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const isWakingUp =
-          res.status === 503 ||
-          Boolean(data?.isWakingUp) ||
-          data?.code === "BACKEND_UNAVAILABLE" ||
-          data?.code === "BACKEND_TIMEOUT";
-        setErrorType(isWakingUp ? "service_unavailable" : "not_found");
-        throw new Error(data?.error || "Ingredient not found");
+const getIngredientBundle = cache(async (idOrSlug: string) => {
+  const normalizedParam = decodeURIComponent(idOrSlug).trim();
+
+  // Direct lookup (works for UUIDs and for slugs once foodrepo-api is deployed)
+  let ingRes = await fetchFromBackendApi<IngredientApiPayload>(
+    `/ingredients/${encodeURIComponent(normalizedParam)}`,
+    {
+      timeoutMs: 12000,
+      retries: 1,
+      next: { revalidate: 3600 },
+    },
+  );
+
+  let ingredient = ingRes.ok ? (ingRes.data?.ingredient ?? null) : null;
+
+  // Fallback for clean slugs if foodrepo-api hasn't deployed slug resolution yet
+  if (!ingredient && !isUuid(normalizedParam) && !ingRes.isWakingUp) {
+    const queryText = normalizedParam.replace(/-/g, " ");
+    const searchRes = await fetchFromBackendApi<SearchApiPayload>(
+      `/ingredients?query=${encodeURIComponent(queryText)}&limit=8`,
+      {
+        timeoutMs: 10000,
+        retries: 0,
+        next: { revalidate: 3600 },
+      },
+    );
+    const results = searchRes.ok ? (searchRes.data?.results ?? []) : [];
+    const targetSlug = slugifyIngredient(normalizedParam);
+    const exactMatch = results.find(
+      (item) => slugifyIngredient(String(item?.name || "")) === targetSlug,
+    );
+    if (exactMatch?.id) {
+      ingRes = await fetchFromBackendApi<IngredientApiPayload>(
+        `/ingredients/${exactMatch.id}`,
+        {
+          timeoutMs: 12000,
+          retries: 1,
+          next: { revalidate: 3600 },
+        },
+      );
+      ingredient = ingRes.ok ? (ingRes.data?.ingredient ?? null) : null;
+    }
+  }
+
+  const resolvedId = ingredient?.id ? String(ingredient.id) : normalizedParam;
+  const priceRes = ingredient
+    ? await fetchFromBackendApi<PriceApiPayload>(
+        `/ingredients/${encodeURIComponent(resolvedId)}/price`,
+        {
+          timeoutMs: 12000,
+          retries: 1,
+          next: { revalidate: 3600 },
+        },
+      )
+    : null;
+
+  const products = priceRes?.ok
+    ? (priceRes.data?.products ?? priceRes.data?.prices ?? [])
+    : [];
+  const categories = priceRes?.ok ? (priceRes.data?.categories ?? null) : null;
+  const resolvedFrom = priceRes?.ok
+    ? (priceRes.data?.resolvedFrom ?? null)
+    : null;
+
+  return {
+    ingredient,
+    products,
+    categories,
+    resolvedFrom,
+    status: ingRes.status,
+    isWakingUp: Boolean(ingRes.isWakingUp || ingRes.data?.isWakingUp),
+  };
+});
+
+function toTitleCase(input: string): string {
+  return input
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function summarizePricing(products: any[]) {
+  const validPrices: number[] = [];
+  const storeSet = new Set<string>();
+
+  for (const p of products) {
+    if (
+      typeof p?.price === "number" &&
+      Number.isFinite(p.price) &&
+      p.price > 0
+    ) {
+      validPrices.push(p.price);
+    }
+    const storeName =
+      typeof p?.source?.name === "string"
+        ? p.source.name.trim()
+        : typeof p?.sourceName === "string"
+          ? p.sourceName.trim()
+          : "";
+    if (storeName) storeSet.add(storeName);
+  }
+
+  if (validPrices.length === 0) {
+    return null;
+  }
+
+  return {
+    minPrice: Math.min(...validPrices),
+    maxPrice: Math.max(...validPrices),
+    count: validPrices.length,
+    stores: Array.from(storeSet),
+  };
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { ingredient, products } = await getIngredientBundle(id);
+
+  if (!ingredient) {
+    return {
+      title: "Ingredient Not Found",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const rawName = String(ingredient.name || "Ingredient");
+  const displayName = toTitleCase(rawName);
+  const slug = slugifyIngredient(rawName) || id;
+  const localNames = getLocalNames(rawName);
+  const primaryLocal = getPrimaryLocalName(rawName);
+  const nameWithLocal = primaryLocal
+    ? `${displayName} (${primaryLocal})`
+    : displayName;
+  const pricing = summarizePricing(products);
+  const canonicalUrl = `/ingredient/${slug}`;
+
+  let title: string;
+  let description: string;
+
+  if (pricing) {
+    const minStr = Math.round(pricing.minPrice).toLocaleString("en-US");
+    const maxStr = Math.round(pricing.maxPrice).toLocaleString("en-US");
+    const priceRange =
+      minStr === maxStr ? `Rs. ${minStr}` : `Rs. ${minStr}–${maxStr}`;
+    const storesText =
+      pricing.stores.length > 0
+        ? pricing.stores.join(", ")
+        : "Sri Lankan supermarkets";
+
+    title = `${nameWithLocal} Price in Sri Lanka (${priceRange}) & Nutrition`;
+    description = `Compare ${nameWithLocal} prices across ${storesText} in Sri Lanka (${pricing.count} ${pricing.count === 1 ? "product" : "products"} from Rs. ${minStr}), plus USDA nutrition facts, culinary density, and substitutes.`;
+  } else {
+    title = `${nameWithLocal} — Nutrition, Culinary Density & Substitutes`;
+    const plainComment = ingredient.comment
+      ? stripHtml(String(ingredient.comment))
+      : "";
+    description = plainComment
+      ? plainComment.slice(0, 155)
+      : `Explore ${nameWithLocal} nutrition facts, flavor profile, culinary density conversions, substitutes, and Sri Lankan supermarket availability on FoodRepo.`;
+  }
+
+  const imageUrl =
+    typeof ingredient.image?.url === "string" &&
+    ingredient.image.url.startsWith("http")
+      ? ingredient.image.url
+      : undefined;
+
+  return {
+    title,
+    description,
+    keywords: [
+      `${displayName} price Sri Lanka`,
+      `${displayName} nutrition`,
+      ...localNames.map((n) => `${n} price Sri Lanka`),
+      ...localNames,
+      "Keells",
+      "Cargills",
+      "SPAR",
+      "Arpico",
+      "Glomark",
+    ],
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title: `${title} | FoodRepo`,
+      description,
+      url: canonicalUrl,
+      siteName: "FoodRepo",
+      type: "website",
+      ...(imageUrl ? { images: [{ url: imageUrl, alt: displayName }] } : {}),
+    },
+    twitter: {
+      card: imageUrl ? "summary_large_image" : "summary",
+      title: `${title} | FoodRepo`,
+      description,
+      ...(imageUrl ? { images: [imageUrl] } : {}),
+    },
+  };
+}
+
+export default async function IngredientPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const {
+    ingredient,
+    products,
+    categories,
+    resolvedFrom,
+    status,
+    isWakingUp,
+  } = await getIngredientBundle(id);
+
+  if (!ingredient && !isWakingUp && status === 404) {
+    notFound();
+  }
+
+  // Permanent redirect UUID URLs (e.g. /ingredient/7502a323-...) to clean slug URLs (/ingredient/lime)
+  if (ingredient?.name) {
+    const canonicalSlug = slugifyIngredient(String(ingredient.name));
+    if (canonicalSlug && isUuid(id) && canonicalSlug !== id) {
+      permanentRedirect(`/ingredient/${canonicalSlug}`);
+    }
+  }
+
+  const rawName = ingredient ? String(ingredient.name || "Ingredient") : "Ingredient";
+  const displayName = toTitleCase(rawName);
+  const canonicalSlug = ingredient?.name
+    ? slugifyIngredient(rawName) || id
+    : id;
+  const localNames = ingredient ? getLocalNames(rawName) : [];
+  const pageUrl = `https://food.seyone.dev/ingredient/${canonicalSlug}`;
+  const pricing = ingredient ? summarizePricing(products) : null;
+
+  const jsonLd = ingredient
+    ? {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Home",
+                item: "https://food.seyone.dev",
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: "Sri Lanka Prices",
+                item: "https://food.seyone.dev/prices",
+              },
+              {
+                "@type": "ListItem",
+                position: 3,
+                name: displayName,
+                item: pageUrl,
+              },
+            ],
+          },
+          ...(pricing
+            ? [
+                {
+                  "@type": "Product",
+                  name:
+                    localNames.length > 0
+                      ? `${displayName} (${localNames[0]}) — Sri Lanka Supermarket Prices`
+                      : `${displayName} (Sri Lanka Supermarket Prices)`,
+                  ...(localNames.length > 0
+                    ? { alternateName: localNames }
+                    : {}),
+                  description: ingredient.comment
+                    ? stripHtml(String(ingredient.comment)).slice(0, 200)
+                    : `Live Sri Lankan supermarket prices and nutrition facts for ${displayName}.`,
+                  ...(ingredient.image?.url
+                    ? { image: ingredient.image.url }
+                    : {}),
+                  url: pageUrl,
+                  offers: {
+                    "@type": "AggregateOffer",
+                    priceCurrency: "LKR",
+                    lowPrice: pricing.minPrice.toFixed(2),
+                    highPrice: pricing.maxPrice.toFixed(2),
+                    offerCount: pricing.count,
+                    availability: "https://schema.org/InStock",
+                  },
+                },
+              ]
+            : []),
+        ],
       }
-      setIngredient(data.ingredient);
-      setImgLoadFailed(false);
-    } catch (err) {
-      console.error(err);
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchPrices = async () => {
-    setLoadingProducts(true);
-    try {
-      const res = await fetch(`/api/ingredients/${id}/price`);
-      if (!res.ok) throw new Error("Failed to fetch prices");
-      const data = await res.json();
-      setProducts(data.products || data.prices || []);
-      setCategories(data.categories || null);
-      setResolvedFrom(data.resolvedFrom || null);
-    } catch (err) {
-      console.error("Pricing fetch error:", err);
-      setProducts([]);
-      setCategories(null);
-      setResolvedFrom(null);
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!id) return;
-    fetchIngredient();
-    fetchPrices();
-  }, [id]);
-
-  // --- Action: Fetch/Refresh Image ---
-  const handleImageAction = async () => {
-    if (!isAdmin) {
-      openLoginModal(() => {
-        void handleImageAction();
-      });
-      return;
-    }
-
-    setIsFetchingImage(true);
-    try {
-      const res = await adminFetch(`/api/ingredients/enhance/image`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-
-      if (res.status === 401) return;
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(
-          errorData.detail ||
-            errorData.message ||
-            errorData.error ||
-            "Failed to fetch image",
-        );
-      }
-
-      await fetchIngredient();
-    } catch (err: any) {
-      console.error(err);
-      alert(err.message);
-    } finally {
-      setIsFetchingImage(false);
-    }
-  };
-
-  const handleEnhance = async () => {
-    if (!isAdmin) {
-      openLoginModal();
-      return;
-    }
-    if (!confirm(`Run AI enrichment on ${ingredient.name}?`)) return;
-    setIsEnhancing(true);
-    try {
-      const res = await adminFetch(`/api/ingredients/enhance`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: [id] }),
-      });
-      if (res.status === 401) return;
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(
-          errorData.detail ||
-            errorData.message ||
-            errorData.error ||
-            "Enhancement failed",
-        );
-      }
-      await fetchIngredient();
-      alert("Ingredient successfully enhanced!");
-    } catch (err: any) {
-      console.error(err);
-      alert(err.message || "Enhancement failed");
-    } finally {
-      setIsEnhancing(false);
-    }
-  };
-
-  const formatAliases = (aliases: any[]) => {
-    if (!aliases || aliases.length === 0) return null;
-    const cleaned = aliases
-      .map((a) => {
-        if (!a) return "";
-        if (typeof a === "string") {
-          if (a === "[object Object]" || a.includes("[object Object]"))
-            return "";
-          return a.trim();
-        }
-        if (typeof a === "object") {
-          const val =
-            a.name || a.alias || a.value || a.text || a.label || a.title;
-          return typeof val === "string" && val !== "[object Object]"
-            ? val.trim()
-            : "";
-        }
-        return String(a);
-      })
-      .filter((a) => Boolean(a) && a !== "[object Object]");
-
-    if (cleaned.length === 0) return null;
-    return cleaned.join(", ");
-  };
+    : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background font-sans antialiased">
-      <NavBar />
-
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 pb-8 pt-0 flex flex-col gap-8">
-        {/* Back Button & Top Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4">
-          <Button
-            variant="ghost"
-            onClick={() => router.back()}
-            className="-ml-4 text-muted-foreground hover:text-foreground self-start"
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to results
-          </Button>
-
-          {!loading && ingredient && isAdmin && (
-            <Button
-              onClick={handleEnhance}
-              disabled={isEnhancing}
-              className="bg-primary hover:bg-primary/90 shadow-sm cursor-pointer"
-            >
-              {isEnhancing ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Wand2 className="mr-2 h-4 w-4" />
-              )}
-              {isEnhancing ? "Enhancing..." : "Enhance with AI"}
-            </Button>
-          )}
-        </div>
-
-        {loading && (
-          <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="space-y-4">
-              <Skeleton className="h-12 w-3/4 md:w-1/2" />
-              <Skeleton className="h-6 w-1/3" />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <Skeleton className="h-64 md:col-span-1 rounded-xl" />
-              <div className="md:col-span-2 space-y-4">
-                <Skeleton className="h-8 w-1/4" />
-                <Skeleton className="h-24 w-full" />
-                <Skeleton className="h-8 w-1/3" />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {!loading && (error || !ingredient) && (
-          <div className="flex flex-col items-center justify-center py-20 text-center space-y-4 max-w-md mx-auto animate-in fade-in duration-300">
-            {errorType === "service_unavailable" ? (
-              <>
-                <div className="p-3 bg-amber-500/10 rounded-full text-amber-600 dark:text-amber-400">
-                  <Sparkles className="h-10 w-10 animate-pulse" />
-                </div>
-                <h2 className="text-2xl font-bold">
-                  Database Service Warming Up
-                </h2>
-                <p className="text-muted-foreground text-sm leading-relaxed">
-                  FoodRepo's backend is currently starting up or establishing
-                  connections. Please wait a moment and try again.
-                </p>
-                <div className="flex items-center gap-3 pt-2">
-                  <Button
-                    onClick={() => {
-                      fetchIngredient();
-                      fetchPrices();
-                    }}
-                    className="gap-2"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                    Try Again
-                  </Button>
-                  <Button variant="outline" onClick={() => router.push("/")}>
-                    Return Home
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <Info className="h-12 w-12 text-muted-foreground" />
-                <h2 className="text-2xl font-bold">Ingredient not found</h2>
-                <p className="text-muted-foreground">
-                  We couldn't find the ingredient you were looking for.
-                </p>
-                <Button onClick={() => router.push("/")}>Return Home</Button>
-              </>
-            )}
-          </div>
-        )}
-
-        {!loading &&
-          ingredient &&
-          (() => {
-            const normalizeStrings = (raw: unknown): string[] => {
-              if (!Array.isArray(raw)) return [];
-              return raw
-                .map((item) => {
-                  if (typeof item === "string") return item.trim();
-                  if (item && typeof item === "object" && "name" in item) {
-                    const name = (item as { name?: unknown }).name;
-                    return typeof name === "string" ? name.trim() : "";
-                  }
-                  return "";
-                })
-                .filter(Boolean);
-            };
-
-            const normalizeRelations = (raw: unknown): RelationItem[] => {
-              const arr = Array.isArray(raw)
-                ? raw
-                : raw
-                  ? [raw]
-                  : [];
-              const seen = new Map<string, RelationItem>();
-              for (const item of arr) {
-                if (!item) continue;
-                let name = "";
-                let itemId: string | null = null;
-                if (typeof item === "string") {
-                  name = item.trim();
-                } else if (
-                  typeof item === "object" &&
-                  "name" in item &&
-                  typeof (item as { name?: unknown }).name === "string"
-                ) {
-                  name = (item as { name: string }).name.trim();
-                  const rawId =
-                    (item as { id?: unknown }).id ??
-                    (item as { targetId?: unknown }).targetId;
-                  itemId = typeof rawId === "string" && rawId ? rawId : null;
-                }
-                if (!name) continue;
-                const key = name.toLowerCase();
-                const existing = seen.get(key);
-                if (!existing || (!existing.id && itemId)) {
-                  seen.set(key, { id: itemId, name });
-                }
-              }
-              return Array.from(seen.values());
-            };
-
-            const rawDiet: string[] = normalizeStrings(
-              ingredient.dietaryFlags || ingredient.dietary_flags,
-            );
-            const rawFlavor: string[] = normalizeStrings(
-              ingredient.flavorProfile || ingredient.flavor_profile,
-            );
-            const country: string[] = normalizeStrings(ingredient.country);
-            const region: string[] = normalizeStrings(ingredient.region);
-            const cuisine: string[] = normalizeStrings(
-              ingredient.cuisine || ingredient.cuisines,
-            );
-            const substitutes: RelationItem[] = normalizeRelations(
-              ingredient.substitutes,
-            );
-            const pairsWith: RelationItem[] = normalizeRelations(
-              ingredient.pairsWith || ingredient.pairs_with,
-            );
-            const varieties: RelationItem[] = normalizeRelations(
-              ingredient.varieties,
-            );
-            const derivatives: any[] = Array.isArray(ingredient.derivatives)
-              ? ingredient.derivatives
-              : [];
-            const usedIn: RelationItem[] = normalizeRelations(
-              ingredient.usedIn || ingredient.used_in,
-            );
-            const partOf: RelationItem[] = normalizeRelations(
-              ingredient.partOf ?? ingredient.part_of,
-            );
-            const provenance: string | null =
-              ingredient.provenance && ingredient.provenance !== "MISSING"
-                ? ingredient.provenance
-                : null;
-
-            const formatLabel = (str: string) => {
-              if (!str) return "";
-              return str
-                .replace(/_/g, " ")
-                .replace(/\b\w/g, (char) => char.toUpperCase());
-            };
-
-            // Case-insensitive deduplication
-            const dietaryFlags = Array.from(
-              new Set(rawDiet.map((d) => d.trim().toLowerCase())),
-            ).map(formatLabel);
-            const flavorProfile = Array.from(
-              new Set(rawFlavor.map((f) => f.trim().toLowerCase())),
-            ).map(formatLabel);
-            const cleanVarieties = varieties.filter(
-              (v) => v.name.toLowerCase() !== (ingredient.name || "").toLowerCase(),
-            );
-            const densityValue: number =
-              typeof ingredient.density === "number" && ingredient.density > 0
-                ? ingredient.density
-                : 1.0;
-            const isExplicitDensity: boolean =
-              typeof ingredient.density === "number" && ingredient.density > 0;
-            const kitchenConversions = getKitchenConversions(densityValue);
-
-            return (
-              <div className="animate-in slide-in-from-bottom-4 fade-in duration-500 flex flex-col gap-12">
-                <div className="flex flex-col gap-8">
-                  {/* Header */}
-                  <div className="space-y-3 border-b pb-6">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground capitalize">
-                        {ingredient.name}
-                      </h1>
-                      {ingredient.pronunciation && (
-                        <span className="text-xl text-muted-foreground italic">
-                          /{ingredient.pronunciation}/
-                        </span>
-                      )}
-                    </div>
-                    {ingredient.aliases && ingredient.aliases.length > 0 && (
-                      <p className="text-sm md:text-base text-muted-foreground leading-relaxed max-w-3xl">
-                        <span className="font-semibold text-foreground">
-                          Also known as:{" "}
-                        </span>
-                        {formatAliases(ingredient.aliases)}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Description Paragraph if available */}
-                  {ingredient.comment && (
-                    <div
-                      className="text-base text-foreground/90 leading-relaxed [&>p]:mb-4 last:[&>p]:mb-0 [&>a]:text-primary [&>a]:font-medium [&>a]:hover:underline bg-muted/20 p-5 rounded-2xl border shadow-xs"
-                      dangerouslySetInnerHTML={{
-                        __html: ingredient.comment,
-                      }}
-                    />
-                  )}
-
-                  {/* Responsive Masonry Flow of Overview Cards */}
-                  <div className="columns-1 md:columns-2 lg:columns-3 gap-6 [column-fill:_balance]">
-                    {/* Image Card */}
-                    <div className="break-inside-avoid mb-6 space-y-2">
-                      {ingredient.image?.url && !imgLoadFailed ? (
-                        <div className="relative group">
-                          <div className="rounded-2xl overflow-hidden border bg-muted shadow-sm ring-1 ring-border/50">
-                            <img
-                              src={ingredient.image.url}
-                              alt={ingredient.name}
-                              onError={() => setImgLoadFailed(true)}
-                              className="w-full h-auto object-cover aspect-square lg:aspect-[4/3]"
-                            />
-                          </div>
-                          {/* Refresh Overlay Button (Admin Only) */}
-                          {isAdmin && (
-                            <Button
-                              variant="secondary"
-                              size="icon"
-                              onClick={handleImageAction}
-                              disabled={isFetchingImage}
-                              title="Refresh ingredient image"
-                              className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 backdrop-blur-sm cursor-pointer"
-                            >
-                              {isFetchingImage ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <RefreshCw className="h-4 w-4" />
-                              )}
-                            </Button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="rounded-2xl border-2 border-dashed flex flex-col items-center justify-center aspect-square lg:aspect-[4/3] bg-muted/30 gap-4 p-6 text-center">
-                          <ImageIcon className="h-10 w-10 text-muted-foreground/50" />
-                          <div className="space-y-1">
-                            <p className="text-sm font-medium text-muted-foreground">
-                              {imgLoadFailed
-                                ? "Image unavailable"
-                                : "No image available"}
-                            </p>
-                            {isAdmin && (
-                              <p className="text-xs text-muted-foreground/70">
-                                Fetch a context-aware culinary image.
-                              </p>
-                            )}
-                          </div>
-                          {isAdmin && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={handleImageAction}
-                              disabled={isFetchingImage}
-                              className="mt-2 cursor-pointer"
-                            >
-                              {isFetchingImage ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              ) : imgLoadFailed ? (
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                              ) : (
-                                <Search className="mr-2 h-4 w-4" />
-                              )}
-                              {imgLoadFailed ? "Refresh Image" : "Fetch Image"}
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                      {ingredient.image?.author && !imgLoadFailed && (
-                        <div className="flex items-start gap-2 text-xs text-muted-foreground px-1">
-                          <ImageIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                          <span
-                            className="[&>a]:text-primary [&>a]:hover:underline"
-                            dangerouslySetInnerHTML={{
-                              __html: `Photo by ${ingredient.image.author}`,
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Dietary Info Card */}
-                    {dietaryFlags.length > 0 && (
-                      <div className="break-inside-avoid mb-6 rounded-xl border bg-emerald-500/5 border-emerald-500/20 text-card-foreground p-5 shadow-sm space-y-3">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
-                          <Leaf className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />{" "}
-                          Dietary Info
-                        </h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          {dietaryFlags.map((d: string) => (
-                            <Badge
-                              key={d}
-                              variant="default"
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium border-none shadow-none text-xs px-2.5 py-0.5 capitalize"
-                            >
-                              {d}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Flavor Profile Card */}
-                    {flavorProfile.length > 0 && (
-                      <div className="break-inside-avoid mb-6 rounded-xl border bg-purple-500/5 border-purple-500/20 text-card-foreground p-5 shadow-sm space-y-3">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-purple-700 dark:text-purple-400 flex items-center gap-2">
-                          <Sparkles className="h-4 w-4 text-purple-600 dark:text-purple-400" />{" "}
-                          Flavor Profile
-                        </h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          {flavorProfile.map((f: string) => (
-                            <Badge
-                              key={f}
-                              variant="secondary"
-                              className="bg-purple-500/10 text-purple-700 dark:text-purple-300 hover:bg-purple-500/20 border-none font-medium text-xs px-2.5 py-0.5 capitalize"
-                            >
-                              {f}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Culinary Density & Volume Conversions Card */}
-                    <div className="break-inside-avoid mb-6 rounded-xl border bg-card text-card-foreground p-5 shadow-sm space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                          <Scale className="h-4 w-4 text-primary" /> Culinary
-                          Density
-                        </h3>
-                        <Badge
-                          variant="secondary"
-                          className="font-mono text-xs font-semibold px-2 py-0.5"
-                        >
-                          {densityValue.toFixed(2)} g/ml
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {isExplicitDensity
-                          ? "Standard bulk density used for recipe volume-to-weight conversions."
-                          : "Calculated density inherited for recipe volume-to-weight conversions."}
-                      </p>
-                      <div className="grid grid-cols-3 gap-2 pt-1 border-t border-border/50 text-center">
-                        <div className="bg-muted/40 rounded-lg p-2">
-                          <span className="block text-[10px] text-muted-foreground uppercase font-medium">
-                            1 tsp (5ml)
-                          </span>
-                          <span className="text-xs font-bold text-foreground font-mono">
-                            {kitchenConversions.tspGrams}g
-                          </span>
-                        </div>
-                        <div className="bg-muted/40 rounded-lg p-2">
-                          <span className="block text-[10px] text-muted-foreground uppercase font-medium">
-                            1 tbsp (15ml)
-                          </span>
-                          <span className="text-xs font-bold text-foreground font-mono">
-                            {kitchenConversions.tbspGrams}g
-                          </span>
-                        </div>
-                        <div className="bg-muted/40 rounded-lg p-2">
-                          <span className="block text-[10px] text-muted-foreground uppercase font-medium">
-                            1 cup (240ml)
-                          </span>
-                          <span className="text-xs font-bold text-foreground font-mono">
-                            {kitchenConversions.cupGrams}g
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Origin & Geography Card */}
-                    {(country.length > 0 ||
-                      region.length > 0 ||
-                      provenance) && (
-                      <div className="break-inside-avoid mb-6 rounded-xl border bg-card text-card-foreground p-5 shadow-sm space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                            <Globe className="h-4 w-4 text-primary" /> Origin &
-                            Geography
-                          </h3>
-                          {provenance && (
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger
-                                  type="button"
-                                  className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-md hover:bg-muted focus:outline-none cursor-pointer"
-                                  aria-label="Provenance information"
-                                >
-                                  <Info className="h-3.5 w-3.5" />
-                                </TooltipTrigger>
-                                <TooltipContent side="top">
-                                  <p className="text-xs">
-                                    <span className="font-semibold">
-                                      Provenance:
-                                    </span>{" "}
-                                    {provenance}
-                                  </p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          )}
-                        </div>
-                        <div className="flex flex-col gap-2 text-sm">
-                          {country.length > 0 && (
-                            <div>
-                              <span className="font-semibold text-foreground block text-xs mb-1">
-                                Countries:
-                              </span>
-                              <div className="flex flex-wrap gap-1">
-                                {country.map((c: string) => (
-                                  <Badge
-                                    key={c}
-                                    variant="secondary"
-                                    className="text-xs px-2 py-0.5 font-normal"
-                                  >
-                                    {c}
-                                  </Badge>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {region.length > 0 && (
-                            <div>
-                              <span className="font-semibold text-foreground block text-xs mb-1">
-                                Regions:
-                              </span>
-                              <div className="flex flex-wrap gap-1">
-                                {region.map((r: string) => (
-                                  <Badge
-                                    key={r}
-                                    variant="outline"
-                                    className="text-xs px-2 py-0.5 font-normal"
-                                  >
-                                    {r}
-                                  </Badge>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Cuisines Card */}
-                    {cuisine.length > 0 && (
-                      <div className="break-inside-avoid mb-6 rounded-xl border bg-card text-card-foreground p-5 shadow-sm space-y-3">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                          <Utensils className="h-4 w-4 text-primary" /> Cuisines
-                        </h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          {cuisine.map((c: string) => (
-                            <Badge
-                              key={c}
-                              variant="outline"
-                              className="bg-background text-xs px-2.5 py-0.5"
-                            >
-                              {c}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Classification Card */}
-                    {partOf.length > 0 && (
-                      <div className="break-inside-avoid mb-6 rounded-xl border bg-card text-card-foreground p-5 shadow-sm space-y-3">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                          <Info className="h-4 w-4 text-primary" /> Category &
-                          Classification
-                        </h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          {partOf.map((p) => (
-                            <Link
-                              key={p.id || p.name}
-                              href={
-                                p.id
-                                  ? `/ingredient/${p.id}`
-                                  : `/?query=${encodeURIComponent(p.name)}`
-                              }
-                              className="inline-block transition-transform hover:scale-[1.03]"
-                              title={`Explore ${p.name}`}
-                            >
-                              <Badge
-                                variant="outline"
-                                className="text-xs px-2.5 py-0.5 capitalize cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"
-                              >
-                                {p.name}
-                              </Badge>
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Culinary Knowledge Graph Explorer */}
-                <IngredientGraphExplorer
-                  ingredientId={id as string}
-                  ingredientName={ingredient.name}
-                  partOf={partOf}
-                  varieties={cleanVarieties}
-                  derivatives={derivatives}
-                  substitutes={substitutes}
-                  pairsWith={pairsWith}
-                  usedIn={usedIn}
-                />
-
-                <NutritionFacts
-                  ingredientId={id as string}
-                  ingredientName={ingredient.name}
-                  expectedUpdatedAt={ingredient.updatedAt}
-                  nutrition={ingredient.nutrition || null}
-                  onLinkSuccess={(fdcId, nutritionData, nextUpdatedAt) => {
-                    setIngredient((prev: any) => ({
-                      ...prev,
-                      fdcId,
-                      nutrition: nutritionData,
-                      ...(nextUpdatedAt ? { updatedAt: nextUpdatedAt } : {}),
-                    }));
-                  }}
-                />
-
-                <Separator className="bg-border/50" />
-
-                <RetailProductsPricing
-                  ingredientId={id as string}
-                  ingredientName={ingredient.name}
-                  products={products}
-                  categories={categories}
-                  loadingProducts={loadingProducts}
-                  resolvedFrom={resolvedFrom}
-                  onRefreshProducts={fetchPrices}
-                />
-              </div>
-            );
-          })()}
-      </main>
-      <Footer />
-    </div>
+    <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: structured JSON-LD schema
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
+      <IngredientPageClient
+        id={ingredient?.id ? String(ingredient.id) : id}
+        initialIngredient={ingredient}
+        initialProducts={products}
+        initialCategories={categories}
+        initialResolvedFrom={resolvedFrom}
+        localNames={localNames}
+        initialErrorType={
+          !ingredient
+            ? isWakingUp
+              ? "service_unavailable"
+              : "not_found"
+            : null
+        }
+      />
+    </>
   );
 }

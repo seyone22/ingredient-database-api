@@ -20,53 +20,52 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Food Repo",
-    template: "%s | Food Repo",
+    default: "FoodRepo — Sri Lanka Supermarket Prices & Ingredient Database",
+    template: "%s | FoodRepo",
   },
-  description: "Food Repo - Food Ingredient Database.",
+  description:
+    "Compare live Sri Lankan supermarket prices across Keells, Cargills, Arpico, SPAR, and Glomark, explore USDA nutrition facts, and calculate recipe costs.",
   keywords: [
-    "food",
-    "recipes",
-    "meal planning",
-    "food repo",
-    "culinary",
-    "nutrition",
-    "database",
+    "Sri Lanka supermarket prices",
+    "Keells prices",
+    "Cargills prices",
+    "Arpico prices",
+    "SPAR Sri Lanka prices",
+    "Glomark prices",
+    "Sri Lanka grocery prices",
+    "recipe cost calculator Sri Lanka",
+    "food ingredient database",
+    "USDA nutrition",
+    "FoodRepo",
   ],
   authors: [
     {
       name: "Seyone Gunasingham",
-      url: "https://seyone22.github.io",
+      url: "https://seyone.dev",
     },
   ],
   creator: "Seyone Gunasingham",
-  publisher: "DSMH",
-  applicationName: "Food Repo",
-  metadataBase: new URL("https://foodrepo.example.com"),
+  publisher: "FoodRepo",
+  applicationName: "FoodRepo",
+  metadataBase: new URL("https://food.seyone.dev"),
+  alternates: {
+    canonical: "/",
+  },
   referrer: "origin-when-cross-origin",
   openGraph: {
-    title: "Food Repo",
-    description: "Food Repo — Food Ingredient Database.",
-    url: "https://foodrepo.example.com",
-    siteName: "Food Repo",
-    images: [
-      {
-        url: "https://foodrepo.example.com/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Food Repo site preview image",
-      },
-    ],
+    title: "FoodRepo — Sri Lanka Supermarket Prices & Ingredient Database",
+    description:
+      "Compare live Sri Lankan supermarket prices across Keells, Cargills, Arpico, SPAR, and Glomark, explore USDA nutrition facts, and calculate recipe costs.",
+    url: "https://food.seyone.dev",
+    siteName: "FoodRepo",
     locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Food Repo",
-    description: "Discover & share food-related content with Food Repo.",
-    images: ["https://foodrepo.example.com/twitter-image.png"],
-    site: "@FoodRepo", // replace with your Twitter handle
-    creator: "@FoodRepo", // replace accordingly
+    title: "FoodRepo — Sri Lanka Supermarket Prices & Ingredient Database",
+    description:
+      "Compare live Sri Lankan supermarket prices across Keells, Cargills, Arpico, SPAR, and Glomark, explore USDA nutrition facts, and calculate recipe costs.",
   },
   manifest: "/site.webmanifest",
   icons: {
