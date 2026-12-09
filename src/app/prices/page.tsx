@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import PricesTableClient, { type PriceTodayItem } from "./PricesTableClient";
 
-export const revalidate = 1800;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title:

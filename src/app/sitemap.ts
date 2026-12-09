@@ -3,7 +3,7 @@ import { POPULAR_RECIPES } from "@/data/popular-recipes";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import { slugifyIngredient } from "@/lib/ingredient-seo";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 interface SitemapApiEntry {
   id: string;

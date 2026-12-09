@@ -23,7 +23,7 @@ import { fetchFromBackendApi } from "@/lib/backend-client";
 import { slugifyIngredient } from "@/lib/ingredient-seo";
 import type { HowToSupply, SchemaOrgRecipe } from "@/types/recipePricing";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() {
   return POPULAR_RECIPES.map((r) => ({ slug: r.slug }));
