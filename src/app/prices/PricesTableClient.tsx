@@ -11,6 +11,7 @@ export interface PriceTodayItem {
   id: string;
   name: string;
   slug: string;
+  priceUnit?: string;
   productCount: number;
   storeCount: number;
   cheapestPrice: number;
@@ -216,6 +217,9 @@ export default function PricesTableClient({
                   <td className="py-3.5 px-4 align-top whitespace-nowrap">
                     <div className="font-bold font-mono text-foreground">
                       {formatLkr(item.cheapestPrice)}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        /{item.priceUnit || "kg"}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
                       <Badge
@@ -224,12 +228,12 @@ export default function PricesTableClient({
                       >
                         {item.cheapestStore}
                       </Badge>
-                      {item.cheapestQuantity && item.cheapestUnit && (
-                        <span className="text-[11px] text-muted-foreground font-mono">
-                          {item.cheapestQuantity}
-                          {item.cheapestUnit}
-                        </span>
-                      )}
+                      <span
+                        className="text-[11px] text-muted-foreground max-w-[160px] truncate"
+                        title={item.cheapestProduct}
+                      >
+                        {item.cheapestProduct}
+                      </span>
                     </div>
                   </td>
 
