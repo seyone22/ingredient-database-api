@@ -41,46 +41,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  computePricingInsights,
+  getUnitPriceData,
+  sanitizeDisplayName,
+} from "@/lib/pricing-insights";
 import { cn } from "@/lib/utils";
-
-const getUnitPriceData = (product: any) => {
-  const name = product.name.toLowerCase();
-  const qtyMatch = name.match(/(\d+(?:\.\d+)?)\s*(g|kg|ml|l)/i);
-
-  let qty = product.quantity || 1;
-  let unit = (product.unit || "unit").toLowerCase();
-
-  if (qtyMatch && !product.quantity) {
-    qty = parseFloat(qtyMatch[1]);
-    unit = qtyMatch[2].toLowerCase();
-  }
-
-  let baseQty = qty || 1; // Prevent division by zero
-  let baseUnit = unit;
-
-  if (unit === "kg" || unit === "l") {
-    baseQty = qty * 1000;
-    baseUnit = unit === "kg" ? "g" : "ml";
-  }
-
-  const pricePer100 =
-    baseUnit === "g" || baseUnit === "ml"
-      ? (product.price / baseQty) * 100
-      : product.price / baseQty;
-
-  const displayUnit =
-    baseUnit === "g" || baseUnit === "ml"
-      ? `100${baseUnit}`
-      : baseUnit === "unit"
-        ? "unit"
-        : baseUnit;
-
-  return {
-    pricePer100,
-    displayUnit,
-    normalizedQty: baseQty,
-  };
-};
 
 const getFormattedImageUrl = (product: any) => {
   if (!product) return null;
@@ -228,74 +194,9 @@ export default function RetailProductsPricing({
     );
   }, [products, categories, selectedCategory]);
 
-  // Calculate Price Insights
+  // Calculate Price Insights (dominant unit family + IQR outlier fencing)
   const insights = useMemo(() => {
-    if (!filteredProducts.length) return null;
-    const processed = filteredProducts.map((p) => ({
-      ...p,
-      ...getUnitPriceData(p),
-    }));
-    const validUnitPrices = processed.filter(
-      (p) => p.pricePer100 > 0 && !isNaN(p.pricePer100),
-    );
-
-    const sortedByUnit = [...validUnitPrices].sort(
-      (a, b) => a.pricePer100 - b.pricePer100,
-    );
-    const bestValue = sortedByUnit[0] || processed[0];
-    const highestValue = sortedByUnit[sortedByUnit.length - 1] || bestValue;
-    const cheapestAbsolute = [...processed].sort(
-      (a, b) => a.price - b.price,
-    )[0];
-
-    const avgPrice =
-      filteredProducts.reduce((acc, curr) => acc + curr.price, 0) /
-      filteredProducts.length;
-    const avgPricePerUnit =
-      validUnitPrices.length > 0
-        ? validUnitPrices.reduce((acc, curr) => acc + curr.pricePer100, 0) /
-          validUnitPrices.length
-        : 0;
-
-    const savingsVsAvg =
-      avgPricePerUnit > 0
-        ? Math.max(
-            0,
-            Math.round(
-              ((avgPricePerUnit - bestValue.pricePer100) / avgPricePerUnit) *
-                100,
-            ),
-          )
-        : 0;
-
-    const priceSpreadRatio =
-      bestValue.pricePer100 > 0
-        ? (highestValue.pricePer100 / bestValue.pricePer100).toFixed(1)
-        : "1.0";
-
-    // Generate specific actionable recommendation
-    let recommendationText = "";
-    if (savingsVsAvg > 10) {
-      recommendationText = `Buy ${bestValue.name.slice(0, 24)}... at ${bestValue.source?.name || "store"} to save ${savingsVsAvg}% vs average unit price.`;
-    } else if (parseFloat(priceSpreadRatio) > 1.5) {
-      recommendationText = `Huge ${priceSpreadRatio}x unit price variation across stores. Best deal starts at LKR ${bestValue.pricePer100.toFixed(2)}/100.`;
-    } else if (bestValue.id !== cheapestAbsolute.id) {
-      recommendationText = `Larger sizes at ${bestValue.source?.name || "market"} provide significantly lower per-unit costs.`;
-    } else {
-      recommendationText = `Prices are consistent. ${bestValue.name.slice(0, 24)} at LKR ${bestValue.price} is the top deal.`;
-    }
-
-    return {
-      bestValue,
-      cheapestAbsolute,
-      highestValue,
-      avgPrice,
-      hasBulkSaving: bestValue.id !== cheapestAbsolute.id,
-      avgPricePerUnit,
-      savingsVsAvg,
-      priceSpreadRatio,
-      recommendationText,
-    };
+    return computePricingInsights(filteredProducts);
   }, [filteredProducts]);
 
   // 1. Debounce the user input
@@ -865,7 +766,7 @@ export default function RetailProductsPricing({
               <CardHeader className="pb-2 flex-row items-center justify-between space-y-0">
                 <Calculator className="h-4 w-4 text-muted-foreground" />
                 <CardTitle className="text-xs font-bold uppercase text-muted-foreground">
-                  Market Average
+                  Market Median
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -874,7 +775,8 @@ export default function RetailProductsPricing({
                   {insights?.avgPricePerUnit.toFixed(2)}
                 </div>
                 <p className="text-[10px] text-muted-foreground font-medium">
-                  Per 100g/ml (Avg base: LKR {insights?.avgPrice.toFixed(0)})
+                  Per {insights?.dominantUnit || "100g"} (Avg base: LKR{" "}
+                  {insights?.avgPrice.toFixed(0)} · {insights?.inlierCount} SKUs)
                 </p>
               </CardContent>
             </Card>
@@ -900,8 +802,8 @@ export default function RetailProductsPricing({
                 {insights && (
                   <p className="text-[10px] text-blue-700/80 font-medium">
                     {insights.priceSpreadRatio !== "1.0"
-                      ? `${insights.priceSpreadRatio}x price spread across stores (LKR ${insights.bestValue.pricePer100.toFixed(2)} vs LKR ${insights.highestValue.pricePer100.toFixed(2)}/100)`
-                      : `Market average unit price: LKR ${insights.avgPricePerUnit.toFixed(2)}/100`}
+                      ? `${insights.priceSpreadRatio}x price spread across stores (LKR ${insights.bestValue.pricePer100.toFixed(2)} vs LKR ${insights.highestValue.pricePer100.toFixed(2)}/${insights.dominantUnit})`
+                      : `Market median unit price: LKR ${insights.avgPricePerUnit.toFixed(2)}/${insights.dominantUnit}`}
                   </p>
                 )}
               </CardContent>
@@ -926,6 +828,8 @@ export default function RetailProductsPricing({
                 {filteredProducts.map((product) => {
                   const unitData = getUnitPriceData(product);
                   const isBestValue = product.id === insights?.bestValue.id;
+                  const isOutlier = insights?.outlierIds.has(product.id) ?? false;
+                  const displayName = sanitizeDisplayName(product.name);
                   const formattedImgUrl = getFormattedImageUrl(product);
                   const isImgFailed = imgErrorMap[product.id];
 
@@ -956,7 +860,7 @@ export default function RetailProductsPricing({
                       <TableCell>
                         <div className="flex flex-col">
                           <span className="font-medium text-sm line-clamp-1">
-                            {product.name}
+                            {displayName}
                           </span>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">
@@ -989,6 +893,14 @@ export default function RetailProductsPricing({
                             {isBestValue && (
                               <Badge className="h-4 text-[9px] bg-green-600 hover:bg-green-600 border-none px-1">
                                 BEST VALUE
+                              </Badge>
+                            )}
+                            {isOutlier && (
+                              <Badge
+                                variant="outline"
+                                className="h-4 text-[9px] border-amber-500/30 text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1"
+                              >
+                                Check size
                               </Badge>
                             )}
                           </div>
