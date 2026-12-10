@@ -33,6 +33,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { sanitizeCulinaryHtml } from "@/lib/sanitize";
 import type { RelationItem } from "@/types/types";
 import { getKitchenConversions } from "@/utils/calculators";
 
@@ -483,7 +484,7 @@ export default function IngredientPageClient({
                     <div
                       className="text-base text-foreground/90 leading-relaxed [&>p]:mb-4 last:[&>p]:mb-0 [&>a]:text-primary [&>a]:font-medium [&>a]:hover:underline bg-muted/20 p-5 rounded-2xl border shadow-xs"
                       dangerouslySetInnerHTML={{
-                        __html: ingredient.comment,
+                        __html: sanitizeCulinaryHtml(ingredient.comment),
                       }}
                     />
                   )}
@@ -560,7 +561,7 @@ export default function IngredientPageClient({
                           <span
                             className="[&>a]:text-primary [&>a]:hover:underline"
                             dangerouslySetInnerHTML={{
-                              __html: `Photo by ${ingredient.image.author}`,
+                              __html: `Photo by ${sanitizeCulinaryHtml(ingredient.image.author)}`,
                             }}
                           />
                         </div>

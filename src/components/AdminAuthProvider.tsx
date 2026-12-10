@@ -29,14 +29,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
-const STORAGE_KEY = "foodrepo_admin_key";
+const LEGACY_STORAGE_KEY = "foodrepo_admin_key";
 
 interface AdminAuthContextValue {
   adminKey: string | null;
   isAdmin: boolean;
   isHydrated: boolean;
-  openLoginModal: (onSuccess?: (key: string) => void) => void;
-  logout: () => void;
+  openLoginModal: (onSuccess?: () => void) => void;
+  logout: () => Promise<void>;
   adminFetch: (
     input: RequestInfo | URL,
     init?: RequestInit,
@@ -46,7 +46,7 @@ interface AdminAuthContextValue {
 const AdminAuthContext = createContext<AdminAuthContextValue | null>(null);
 
 export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
-  const [adminKey, setAdminKey] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
 
   const [isOpen, setIsOpen] = useState(false);
@@ -55,30 +55,45 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const onSuccessRef = useRef<((key: string) => void) | undefined>(undefined);
+  const onSuccessRef = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
+    // Purge any legacy client-side localStorage key immediately
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved?.trim()) {
-        setAdminKey(saved.trim());
-      }
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
-      // Ignore storage access errors in restricted contexts
-    } finally {
-      setIsHydrated(true);
+      // Ignore storage access errors
     }
 
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) {
-        setAdminKey(event.newValue?.trim() || null);
-      }
+    let cancelled = false;
+    fetch("/api/admin/auth", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((data) => {
+        if (!cancelled) {
+          setIsAdmin(Boolean(data?.authenticated));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsAdmin(false);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsHydrated(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  const openLoginModal = useCallback((onSuccess?: (key: string) => void) => {
+  const openLoginModal = useCallback((onSuccess?: () => void) => {
     onSuccessRef.current = onSuccess;
     setError(null);
     setInputKey("");
@@ -86,13 +101,16 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     setIsOpen(true);
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     try {
-      window.localStorage.removeItem(STORAGE_KEY);
+      await fetch("/api/admin/auth", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
     } catch {
-      // Ignore storage errors
+      // Ignore network errors on logout
     }
-    setAdminKey(null);
+    setIsAdmin(false);
     setInputKey("");
     setError(null);
     setIsOpen(false);
@@ -121,11 +139,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const res = await fetch("/api/admin/auth", {
-        method: "GET",
+        method: "POST",
+        credentials: "same-origin",
         headers: {
-          Authorization: `Bearer ${raw}`,
-          "x-admin-api-key": raw,
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({ apiKey: raw }),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -134,19 +153,14 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      try {
-        window.localStorage.setItem(STORAGE_KEY, raw);
-      } catch {
-        // Ignore storage errors
-      }
-      setAdminKey(raw);
+      setIsAdmin(true);
       setIsOpen(false);
       setInputKey("");
       setShowKey(false);
 
       const callback = onSuccessRef.current;
       onSuccessRef.current = undefined;
-      callback?.(raw);
+      callback?.();
     } catch (err: any) {
       setError(err?.message || "Failed to verify admin credentials.");
     } finally {
@@ -156,57 +170,27 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
   const adminFetch = useCallback(
     async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      let currentKey = adminKey;
-      if (!currentKey && typeof window !== "undefined") {
-        try {
-          currentKey = window.localStorage.getItem(STORAGE_KEY)?.trim() || null;
-        } catch {
-          currentKey = null;
-        }
-      }
-
-      const headers = new Headers(init.headers);
-      if (currentKey) {
-        if (!headers.has("Authorization")) {
-          headers.set("Authorization", `Bearer ${currentKey}`);
-        }
-        if (!headers.has("x-admin-api-key")) {
-          headers.set("x-admin-api-key", currentKey);
-        }
-      }
-
       const res = await fetch(input, {
         ...init,
-        headers,
+        credentials: "same-origin",
       });
 
       if (res.status === 401) {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-        } catch {
-          // Ignore
-        }
-        setAdminKey(null);
-        setError("Admin credentials missing or expired. Please sign in again.");
+        setIsAdmin(false);
+        setError("Admin session missing or expired. Please sign in again.");
         setIsOpen(true);
       }
 
       return res;
     },
-    [adminKey],
+    [],
   );
-
-  const maskedKey = adminKey
-    ? adminKey.length > 8
-      ? `${adminKey.slice(0, 4)}••••••••${adminKey.slice(-4)}`
-      : "••••••••"
-    : null;
 
   return (
     <AdminAuthContext.Provider
       value={{
-        adminKey,
-        isAdmin: Boolean(adminKey),
+        adminKey: null,
+        isAdmin,
         isHydrated,
         openLoginModal,
         logout,
@@ -219,7 +203,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {adminKey ? (
+              {isAdmin ? (
                 <>
                   <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                   Admin Mode Active
@@ -232,26 +216,25 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
               )}
             </DialogTitle>
             <DialogDescription>
-              {adminKey
-                ? "Your browser has verified admin credentials stored locally for FoodRepo write actions."
+              {isAdmin
+                ? "Your browser holds a verified HttpOnly admin session cookie for FoodRepo write actions."
                 : "Enter your FoodRepo admin API key to unlock AI enrichment, image refreshes, product mapping, and ingredient edits."}
             </DialogDescription>
           </DialogHeader>
 
-          {adminKey && (
+          {isAdmin && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-xs">
               <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>
-                  Signed in with key{" "}
-                  <code className="font-mono font-semibold">{maskedKey}</code>
-                </span>
+                <span>Signed in via HttpOnly session cookie</span>
               </div>
               <Button
                 type="button"
                 variant="destructive"
                 size="xs"
-                onClick={logout}
+                onClick={() => {
+                  void logout();
+                }}
                 className="cursor-pointer"
               >
                 <LogOut className="h-3 w-3 mr-1" />
@@ -266,7 +249,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
                 htmlFor="foodrepo-admin-key-input"
                 className="text-xs font-medium text-foreground"
               >
-                {adminKey ? "Replace Admin API Key" : "Admin API Key"}
+                {isAdmin ? "Replace Admin API Key" : "Admin API Key"}
               </label>
               <div className="relative">
                 <Input
@@ -279,7 +262,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
                     if (error) setError(null);
                   }}
                   autoComplete="off"
-                  autoFocus={!adminKey}
+                  autoFocus={!isAdmin}
                   className="pr-9 font-mono text-xs h-9"
                 />
                 <button
@@ -324,7 +307,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
                     <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
                     Verifying...
                   </>
-                ) : adminKey ? (
+                ) : isAdmin ? (
                   "Update Key"
                 ) : (
                   "Unlock Admin"
