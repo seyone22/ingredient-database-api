@@ -41,6 +41,7 @@ export default function NavBar() {
 
   const publicLinks = [
     { href: "/prices", label: "Prices Today" },
+    { href: "/markets", label: "Markets" },
     { href: "/protein", label: "Protein Index" },
     { href: "/movers", label: "Movers" },
     { href: "/recipes", label: "Recipes" },
@@ -199,7 +200,9 @@ export default function NavBar() {
                         ? "Admin mode active (click to manage)"
                         : "Admin login"
                     }
-                    aria-label={isAdmin ? "Manage admin session" : "Admin login"}
+                    aria-label={
+                      isAdmin ? "Manage admin session" : "Admin login"
+                    }
                   >
                     {isAdmin ? (
                       <>

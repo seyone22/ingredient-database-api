@@ -1,6 +1,8 @@
 import { ArrowRight, Calculator, Store, TrendingDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PRICE_CATEGORIES } from "@/app/prices/[category]/page";
+import { STORE_CHAINS } from "@/app/stores/[chain]/page";
 import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
@@ -125,6 +127,43 @@ export default async function PricesTodayPage() {
             household staples — showing today&apos;s cheapest chain, cross-store
             price spreads, and 7-day / 30-day changes.
           </p>
+
+          <div className="space-y-2 pt-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
+                Categories:
+              </span>
+              {Object.entries(PRICE_CATEGORIES).map(([catSlug, info]) => (
+                <Link
+                  key={catSlug}
+                  href={`/prices/${catSlug}`}
+                  className="px-2.5 py-1 rounded-full text-xs font-medium border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+                >
+                  {info.title}
+                </Link>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
+                By Store &amp; Markets:
+              </span>
+              {Object.entries(STORE_CHAINS).map(([storeSlug, info]) => (
+                <Link
+                  key={storeSlug}
+                  href={`/stores/${storeSlug}`}
+                  className="px-2.5 py-1 rounded-full text-xs font-medium border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+                >
+                  {info.name}
+                </Link>
+              ))}
+              <Link
+                href="/markets"
+                className="px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+              >
+                DECs &amp; Open Markets →
+              </Link>
+            </div>
+          </div>
         </header>
 
         {/* Summary Cards */}

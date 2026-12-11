@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { PRICE_CATEGORIES } from "@/app/prices/[category]/page";
+import { STORE_CHAINS } from "@/app/stores/[chain]/page";
 import { POPULAR_RECIPES } from "@/data/popular-recipes";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import { slugifyIngredient } from "@/lib/ingredient-seo";
@@ -33,6 +35,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${BASE_URL}/prices`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.95,
+    },
+    {
+      url: `${BASE_URL}/markets`,
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.95,
@@ -101,7 +109,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { timeoutMs: 12000, retries: 1, next: { revalidate: 3600 } },
   );
 
-  let ingredientEntries: MetadataRoute.Sitemap = [];
+  const ingredientEntries: MetadataRoute.Sitemap = [];
   const seenSlugs = new Set<string>();
 
   if (sitemapRes.ok && Array.isArray(sitemapRes.data?.entries)) {
@@ -123,7 +131,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     );
     if (fallbackRes.ok && Array.isArray(fallbackRes.data?.results)) {
       for (const item of fallbackRes.data.results) {
-        const slug = item.name ? slugifyIngredient(item.name) || item.id : item.id;
+        const slug = item.name
+          ? slugifyIngredient(item.name) || item.id
+          : item.id;
         if (seenSlugs.has(slug)) continue;
         seenSlugs.add(slug);
         ingredientEntries.push({
@@ -136,5 +146,55 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  return [...staticRoutes, ...recipeEntries, ...ingredientEntries];
+  const categoryEntries: MetadataRoute.Sitemap = Object.keys(
+    PRICE_CATEGORIES,
+  ).map((cat) => ({
+    url: `${BASE_URL}/prices/${cat}`,
+    lastModified: now,
+    changeFrequency: "daily",
+    priority: 0.9,
+  }));
+
+  const storeEntries: MetadataRoute.Sitemap = Object.keys(STORE_CHAINS).map(
+    (chain) => ({
+      url: `${BASE_URL}/stores/${chain}`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.9,
+    }),
+  );
+
+  const marketsRes = await fetchFromBackendApi<{
+    results?: Array<{ slug: string; marketType?: string }>;
+  }>("/markets?limit=100", {
+    timeoutMs: 10000,
+    retries: 0,
+    next: { revalidate: 3600 },
+  }).catch(() => null);
+
+  const marketEntries: MetadataRoute.Sitemap =
+    marketsRes?.ok && Array.isArray(marketsRes.data?.results)
+      ? marketsRes.data.results
+          .filter(
+            (m) =>
+              m.slug &&
+              !m.slug.startsWith("wfp-") &&
+              m.marketType !== "regional_aggregate",
+          )
+          .map((m) => ({
+            url: `${BASE_URL}/markets/${m.slug}`,
+            lastModified: now,
+            changeFrequency: "daily" as const,
+            priority: m.marketType === "economic_centre" ? 0.9 : 0.8,
+          }))
+      : [];
+
+  return [
+    ...staticRoutes,
+    ...categoryEntries,
+    ...storeEntries,
+    ...marketEntries,
+    ...recipeEntries,
+    ...ingredientEntries,
+  ];
 }
