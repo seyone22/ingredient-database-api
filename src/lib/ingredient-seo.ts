@@ -23,6 +23,7 @@ export const SRI_LANKAN_LOCAL_NAMES: Record<string, string[]> = {
   coconut: ["Pol", "පොල්"],
   "coconut milk": ["Pol Kiri", "පොල් කිරි"],
   "coconut oil": ["Pol Thel", "පොල් තෙල්"],
+  "masoor dal": ["Parippu", "Red Lentil", "පරිප්පු"],
   "red lentil": ["Parippu", "Masoor Dhal", "පරිප්පු"],
   lentil: ["Parippu", "Dhal", "පරිප්පු"],
   "red onion": ["Ratu Lunu", "Shallots", "රතු ලූණු"],
