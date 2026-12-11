@@ -51,13 +51,27 @@ export default function OpenMarketPricesCard({
 }: {
   marketPrices: IngredientMarketPricesPayload | null;
 }) {
-  const rows = marketPrices?.latestByMarket ?? [];
-  if (!marketPrices || rows.length === 0) return null;
+  const rawRows = marketPrices?.latestByMarket ?? [];
+  if (!marketPrices || rawRows.length === 0) return null;
+
+  // Defensively filter out any stale historical rows older than 45 days before `asOf`
+  const anchorMs = marketPrices.asOf
+    ? new Date(marketPrices.asOf).getTime()
+    : Date.now();
+  const cutoffMs = Number.isFinite(anchorMs)
+    ? anchorMs - 45 * 86_400_000
+    : Date.now() - 45 * 86_400_000;
+
+  const rows = rawRows.filter((r) => {
+    const t = new Date(r.priceDate).getTime();
+    return Number.isFinite(t) && t >= cutoffMs;
+  });
+  if (rows.length === 0) return null;
 
   const summary = marketPrices.summary;
   const dcsRow = rows.find((r) => /dcs/i.test(r.sourceName));
 
-  // Sort: DCS Colombo Retail first, then other retail, then wholesale/farm_gate
+  // Sort: DCS Colombo Retail first, then other retail, then wholesale; newest date first within each tier
   const sortedRows = [...rows].sort((a, b) => {
     const score = (r: MarketPriceObservation) => {
       if (/dcs/i.test(r.sourceName)) return 0;
@@ -67,6 +81,8 @@ export default function OpenMarketPricesCard({
     };
     const diff = score(a) - score(b);
     if (diff !== 0) return diff;
+    const dateDiff = b.priceDate.localeCompare(a.priceDate);
+    if (dateDiff !== 0) return dateDiff;
     return (a.normalizedPrice ?? 0) - (b.normalizedPrice ?? 0);
   });
 
