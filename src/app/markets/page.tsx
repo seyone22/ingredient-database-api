@@ -6,7 +6,7 @@ import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title:
@@ -61,8 +61,8 @@ const FEATURED_DEC_SLUGS = new Set([
 
 export default async function MarketsDirectoryPage() {
   const res = await fetchFromBackendApi<MarketsListResponse>(
-    "/markets?limit=100",
-    { timeoutMs: 12000, retries: 1, next: { revalidate: 3600 } },
+    "/markets?limit=200",
+    { timeoutMs: 12000, retries: 1, next: { revalidate: 1800 } },
   );
 
   const allMarkets =
