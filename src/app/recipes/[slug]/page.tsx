@@ -11,6 +11,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import Footer from "@/components/footer/Footer";
+import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -348,36 +349,41 @@ export default async function PrePricedRecipePage({
                 return (
                   <div
                     key={`${ing.name}-${idx}`}
-                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    className="group px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Link
-                          href={`/ingredient/${ingSlug}`}
-                          className="font-semibold text-sm capitalize text-foreground hover:text-primary transition-colors"
-                        >
-                          {ing.name}
-                        </Link>
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] font-mono"
-                        >
-                          {ing.requiredQuantity?.value ?? 1}{" "}
-                          {ing.requiredQuantity?.unitText ?? "unit"}
-                        </Badge>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/40 flex items-center justify-center">
+                        <IngredientThumb src={ing.image} name={ing.name} />
                       </div>
-                      {offer ? (
-                        <p className="text-xs text-muted-foreground truncate">
-                          {offer.itemOffered?.name} ·{" "}
-                          <span className="font-medium text-foreground">
-                            {offer.seller?.name || "Supermarket"}
-                          </span>
-                        </p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          Pantry item / no live SKU matched
-                        </p>
-                      )}
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Link
+                            href={`/ingredient/${ingSlug}`}
+                            className="font-semibold text-sm capitalize text-foreground hover:text-primary transition-colors"
+                          >
+                            {ing.name}
+                          </Link>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono"
+                          >
+                            {ing.requiredQuantity?.value ?? 1}{" "}
+                            {ing.requiredQuantity?.unitText ?? "unit"}
+                          </Badge>
+                        </div>
+                        {offer ? (
+                          <p className="text-xs text-muted-foreground truncate">
+                            {offer.itemOffered?.name} ·{" "}
+                            <span className="font-medium text-foreground">
+                              {offer.seller?.name || "Supermarket"}
+                            </span>
+                          </p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            Pantry item / no live SKU matched
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     {offer && (
@@ -395,7 +401,7 @@ export default async function PrePricedRecipePage({
               },
             )}
 
-            {!priced &&
+            {(!priced || !priced.recipeIngredient?.length) &&
               recipe.ingredients.map((ing) => (
                 <div
                   key={ing.name}

@@ -76,7 +76,10 @@ export async function fetchFromBackendApi<T = unknown>(
       const contentType = response.headers.get("content-type") || "";
       let data: Record<string, unknown>;
 
-      if (contentType.includes("application/json")) {
+      if (
+        contentType.includes("application/json") ||
+        contentType.includes("+json")
+      ) {
         try {
           data = (await response.json()) as Record<string, unknown>;
         } catch {
