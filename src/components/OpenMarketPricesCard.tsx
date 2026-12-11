@@ -54,17 +54,19 @@ export default function OpenMarketPricesCard({
   const rawRows = marketPrices?.latestByMarket ?? [];
   if (!marketPrices || rawRows.length === 0) return null;
 
-  // Defensively filter out any stale historical rows older than 45 days before `asOf`
+  // Strict freshness guard: never compare stale/archived rows to today's prices.
+  // Daily rows must be within 2 days of `asOf`; weekly bulletins (DCS) within 10 days; monthly archives excluded.
   const anchorMs = marketPrices.asOf
     ? new Date(marketPrices.asOf).getTime()
     : Date.now();
-  const cutoffMs = Number.isFinite(anchorMs)
-    ? anchorMs - 45 * 86_400_000
-    : Date.now() - 45 * 86_400_000;
+  const baseMs = Number.isFinite(anchorMs) ? anchorMs : Date.now();
 
   const rows = rawRows.filter((r) => {
+    if (r.periodType === "monthly" || /wfp/i.test(r.sourceName)) return false;
     const t = new Date(r.priceDate).getTime();
-    return Number.isFinite(t) && t >= cutoffMs;
+    if (!Number.isFinite(t)) return false;
+    const maxAgeDays = r.periodType === "weekly" ? 10 : 2;
+    return baseMs - t <= maxAgeDays * 86_400_000;
   });
   if (rows.length === 0) return null;
 
