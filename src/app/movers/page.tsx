@@ -9,6 +9,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import Footer from "@/components/footer/Footer";
+import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
@@ -40,6 +41,8 @@ interface PriceMoverItem {
   productId: string;
   productName: string;
   store: string;
+  imageUrl?: string | null;
+  ingredientImageUrl?: string | null;
   ingredientId: string | null;
   ingredientName: string | null;
   ingredientSlug: string | null;
@@ -54,6 +57,7 @@ interface SpreadItem {
   ingredientId: string;
   ingredientName: string;
   ingredientSlug: string;
+  imageUrl?: string | null;
   storeCount: number;
   cheapestStore: string;
   cheapestPrice: number;
@@ -152,33 +156,42 @@ export default async function MoversPage() {
                   {drops.map((item) => (
                     <div
                       key={item.productId}
-                      className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors"
+                      className="group px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors"
                     >
-                      <div className="min-w-0 space-y-0.5">
-                        {item.ingredientSlug ? (
-                          <Link
-                            href={`/ingredient/${item.ingredientSlug}`}
-                            className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate"
-                          >
-                            {item.productName}
-                          </Link>
-                        ) : (
-                          <span className="font-semibold text-sm text-foreground block truncate">
-                            {item.productName}
-                          </span>
-                        )}
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] px-1.5 py-0 h-4"
-                          >
-                            {item.store}
-                          </Badge>
-                          {item.ingredientName && (
-                            <span className="capitalize">
-                              {item.ingredientName}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/40 flex items-center justify-center">
+                          <IngredientThumb
+                            src={item.imageUrl}
+                            fallbackSrc={item.ingredientImageUrl}
+                            name={item.ingredientName || item.productName}
+                          />
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          {item.ingredientSlug ? (
+                            <Link
+                              href={`/ingredient/${item.ingredientSlug}`}
+                              className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate"
+                            >
+                              {item.productName}
+                            </Link>
+                          ) : (
+                            <span className="font-semibold text-sm text-foreground block truncate">
+                              {item.productName}
                             </span>
                           )}
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] px-1.5 py-0 h-4"
+                            >
+                              {item.store}
+                            </Badge>
+                            {item.ingredientName && (
+                              <span className="capitalize truncate">
+                                {item.ingredientName}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -223,33 +236,42 @@ export default async function MoversPage() {
                   {spikes.map((item) => (
                     <div
                       key={item.productId}
-                      className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors"
+                      className="group px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors"
                     >
-                      <div className="min-w-0 space-y-0.5">
-                        {item.ingredientSlug ? (
-                          <Link
-                            href={`/ingredient/${item.ingredientSlug}`}
-                            className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate"
-                          >
-                            {item.productName}
-                          </Link>
-                        ) : (
-                          <span className="font-semibold text-sm text-foreground block truncate">
-                            {item.productName}
-                          </span>
-                        )}
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] px-1.5 py-0 h-4"
-                          >
-                            {item.store}
-                          </Badge>
-                          {item.ingredientName && (
-                            <span className="capitalize">
-                              {item.ingredientName}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/40 flex items-center justify-center">
+                          <IngredientThumb
+                            src={item.imageUrl}
+                            fallbackSrc={item.ingredientImageUrl}
+                            name={item.ingredientName || item.productName}
+                          />
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          {item.ingredientSlug ? (
+                            <Link
+                              href={`/ingredient/${item.ingredientSlug}`}
+                              className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate"
+                            >
+                              {item.productName}
+                            </Link>
+                          ) : (
+                            <span className="font-semibold text-sm text-foreground block truncate">
+                              {item.productName}
                             </span>
                           )}
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] px-1.5 py-0 h-4"
+                            >
+                              {item.store}
+                            </Badge>
+                            {item.ingredientName && (
+                              <span className="capitalize truncate">
+                                {item.ingredientName}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -302,12 +324,20 @@ export default async function MoversPage() {
                     <Link
                       key={sp.ingredientId}
                       href={`/ingredient/${sp.ingredientSlug}`}
-                      className="group rounded-xl border border-border bg-card p-4 space-y-3 hover:border-primary/50 transition-colors"
+                      className="group rounded-xl border border-border bg-card p-4 space-y-3 hover:border-primary/50 hover:shadow-xs transition-all"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-bold capitalize text-foreground group-hover:text-primary truncate">
-                          {sp.ingredientName}
-                        </h3>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/40 flex items-center justify-center">
+                            <IngredientThumb
+                              src={sp.imageUrl}
+                              name={sp.ingredientName}
+                            />
+                          </div>
+                          <h3 className="font-bold capitalize text-foreground group-hover:text-primary truncate">
+                            {sp.ingredientName}
+                          </h3>
+                        </div>
                         <Badge
                           variant="secondary"
                           className="font-mono text-xs shrink-0"

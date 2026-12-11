@@ -4,13 +4,23 @@ import { useState } from "react";
 
 interface IngredientThumbProps {
   src?: string | null;
+  fallbackSrc?: string | null;
   name: string;
 }
 
-export default function IngredientThumb({ src, name }: IngredientThumbProps) {
-  const [failed, setFailed] = useState(false);
+export default function IngredientThumb({
+  src,
+  fallbackSrc,
+  name,
+}: IngredientThumbProps) {
+  const [stage, setStage] = useState<"primary" | "fallback" | "failed">(
+    src ? "primary" : fallbackSrc ? "fallback" : "failed",
+  );
 
-  if (!src || failed) {
+  const activeSrc =
+    stage === "primary" ? src : stage === "fallback" ? fallbackSrc : null;
+
+  if (!activeSrc || stage === "failed") {
     return (
       <span className="text-xs font-bold uppercase text-muted-foreground select-none">
         {name.slice(0, 2)}
@@ -19,13 +29,19 @@ export default function IngredientThumb({ src, name }: IngredientThumbProps) {
   }
 
   return (
-    // biome-ignore lint/performance/noImgElement: external Wikimedia/Pexels/OpenFoodFacts thumbnails with onError fallback
+    // biome-ignore lint/performance/noImgElement: external Wikimedia/Pexels/OpenFoodFacts/retail thumbnails with onError fallback
     <img
-      src={src}
+      src={activeSrc}
       alt={name}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (stage === "primary" && fallbackSrc && fallbackSrc !== src) {
+          setStage("fallback");
+        } else {
+          setStage("failed");
+        }
+      }}
       className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
     />
   );
