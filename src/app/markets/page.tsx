@@ -72,7 +72,7 @@ export default async function MarketsDirectoryPage() {
     fetchFromBackendApi<DistrictHeatmapResponse>("/markets/district-heatmap", {
       timeoutMs: 12000,
       retries: 1,
-      next: { revalidate: 1800 },
+      next: { revalidate: 300 },
     }),
   ]);
 
