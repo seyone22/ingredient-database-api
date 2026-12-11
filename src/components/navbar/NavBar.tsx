@@ -41,11 +41,11 @@ export default function NavBar() {
 
   const publicLinks = [
     { href: "/prices", label: "Prices Today" },
+    { href: "/protein", label: "Protein Index" },
     { href: "/movers", label: "Movers" },
     { href: "/recipes", label: "Recipes" },
     { href: "/recipe-pricing", label: "Calculator" },
     { href: "/documentation", label: "Docs" },
-    { href: "/about", label: "About" },
   ];
 
   return (

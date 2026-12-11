@@ -25,6 +25,15 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: "/protien",
+        destination: "/protein",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
