@@ -5,6 +5,9 @@ import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import SriLankaMarketHeatmap, {
+  type DistrictHeatmapResponse,
+} from "./SriLankaMarketHeatmap";
 
 export const dynamic = "force-dynamic";
 
@@ -60,13 +63,28 @@ const FEATURED_DEC_SLUGS = new Set([
 ]);
 
 export default async function MarketsDirectoryPage() {
-  const res = await fetchFromBackendApi<MarketsListResponse>(
-    "/markets?limit=200",
-    { timeoutMs: 12000, retries: 1, next: { revalidate: 1800 } },
-  );
+  const [res, heatmapRes] = await Promise.all([
+    fetchFromBackendApi<MarketsListResponse>("/markets?limit=200", {
+      timeoutMs: 12000,
+      retries: 1,
+      next: { revalidate: 1800 },
+    }),
+    fetchFromBackendApi<DistrictHeatmapResponse>("/markets/district-heatmap", {
+      timeoutMs: 12000,
+      retries: 1,
+      next: { revalidate: 1800 },
+    }),
+  ]);
 
   const allMarkets =
     res.ok && Array.isArray(res.data?.results) ? res.data.results : [];
+  const heatmapData =
+    heatmapRes.ok &&
+    heatmapRes.data &&
+    Array.isArray(heatmapRes.data.items) &&
+    heatmapRes.data.items.length > 0
+      ? heatmapRes.data
+      : null;
 
   const decs = allMarkets.filter(
     (m) =>
@@ -169,6 +187,8 @@ export default async function MarketsDirectoryPage() {
             canonical ingredient database.
           </p>
         </header>
+
+        {heatmapData && <SriLankaMarketHeatmap data={heatmapData} />}
 
         {renderGroup(
           "Dedicated Economic Centres (DECs)",
