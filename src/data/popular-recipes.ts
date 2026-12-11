@@ -36,7 +36,7 @@ export const POPULAR_RECIPES: CuratedRecipe[] = [
       { name: "tomato", quantity: 100, unit: "g" },
       { name: "green chili", quantity: 20, unit: "g" },
       { name: "chili powder", quantity: 15, unit: "g" },
-      { name: "turmeric", quantity: 5, unit: "g" },
+      { name: "ground turmeric", quantity: 5, unit: "g" },
       { name: "coconut oil", quantity: 30, unit: "ml" },
     ],
   },
@@ -56,7 +56,7 @@ export const POPULAR_RECIPES: CuratedRecipe[] = [
       { name: "red onion", quantity: 60, unit: "g" },
       { name: "garlic", quantity: 15, unit: "g" },
       { name: "green chili", quantity: 15, unit: "g" },
-      { name: "turmeric", quantity: 5, unit: "g" },
+      { name: "ground turmeric", quantity: 5, unit: "g" },
       { name: "chili powder", quantity: 5, unit: "g" },
       { name: "coconut oil", quantity: 20, unit: "ml" },
     ],
@@ -135,7 +135,7 @@ export const POPULAR_RECIPES: CuratedRecipe[] = [
       { name: "garlic", quantity: 20, unit: "g" },
       { name: "ginger", quantity: 15, unit: "g" },
       { name: "chili powder", quantity: 15, unit: "g" },
-      { name: "turmeric", quantity: 5, unit: "g" },
+      { name: "ground turmeric", quantity: 5, unit: "g" },
       { name: "lime", quantity: 40, unit: "g" },
     ],
   },
@@ -154,7 +154,7 @@ export const POPULAR_RECIPES: CuratedRecipe[] = [
       { name: "onion", quantity: 150, unit: "g" },
       { name: "green chili", quantity: 20, unit: "g" },
       { name: "chili powder", quantity: 10, unit: "g" },
-      { name: "turmeric", quantity: 5, unit: "g" },
+      { name: "ground turmeric", quantity: 5, unit: "g" },
       { name: "lime", quantity: 30, unit: "g" },
       { name: "coconut oil", quantity: 30, unit: "ml" },
     ],
@@ -251,7 +251,7 @@ export const POPULAR_RECIPES: CuratedRecipe[] = [
       { name: "coconut milk", quantity: 250, unit: "ml" },
       { name: "butter", quantity: 30, unit: "g" },
       { name: "onion", quantity: 80, unit: "g" },
-      { name: "turmeric", quantity: 5, unit: "g" },
+      { name: "ground turmeric", quantity: 5, unit: "g" },
       { name: "cinnamon", quantity: 5, unit: "g" },
       { name: "cardamom", quantity: 5, unit: "g" },
     ],
@@ -293,7 +293,7 @@ export const POPULAR_RECIPES: CuratedRecipe[] = [
       { name: "red onion", quantity: 60, unit: "g" },
       { name: "green chili", quantity: 15, unit: "g" },
       { name: "garlic", quantity: 10, unit: "g" },
-      { name: "turmeric", quantity: 5, unit: "g" },
+      { name: "ground turmeric", quantity: 5, unit: "g" },
     ],
   },
   {
@@ -403,6 +403,8 @@ export const POPULAR_RECIPES: CuratedRecipe[] = [
   },
 ];
 
-export function getPopularRecipeBySlug(slug: string): CuratedRecipe | undefined {
+export function getPopularRecipeBySlug(
+  slug: string,
+): CuratedRecipe | undefined {
   return POPULAR_RECIPES.find((r) => r.slug === slug);
 }
