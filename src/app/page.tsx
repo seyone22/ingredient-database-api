@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import Footer from "@/components/footer/Footer";
 import IngredientSearch from "@/components/IngredientSearch";
+import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import { slugifyIngredient } from "@/lib/ingredient-seo";
@@ -26,7 +27,7 @@ const GENERIC_HOMEPAGE_EXCLUDES = new Set([
 async function getFeaturedPricedIngredients(): Promise<FeaturedIngredient[]> {
   const res = await fetchFromBackendApi<{ entries?: FeaturedIngredient[] }>(
     "/ingredients/sitemap?pricedOnly=true&limit=32",
-    { timeoutMs: 8000, retries: 0, next: { revalidate: 3600 } },
+    { timeoutMs: 8000, retries: 0, next: { revalidate: 60 } },
   );
   if (res.ok && Array.isArray(res.data?.entries)) {
     return res.data.entries
@@ -93,19 +94,7 @@ export default async function Home() {
                   className="group flex items-center gap-2.5 rounded-lg border border-border/70 bg-card p-2 text-sm transition-all hover:border-primary/50 hover:bg-muted/40 hover:shadow-xs"
                 >
                   <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border/50 bg-muted flex items-center justify-center">
-                    {item.imageUrl ? (
-                      // biome-ignore lint/performance/noImgElement: external Wikimedia/Pexels/OpenFoodFacts thumbnails
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                      />
-                    ) : (
-                      <span className="text-xs font-bold uppercase text-muted-foreground">
-                        {item.name.slice(0, 2)}
-                      </span>
-                    )}
+                    <IngredientThumb src={item.imageUrl} name={item.name} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="block font-medium capitalize text-foreground group-hover:text-primary truncate">
