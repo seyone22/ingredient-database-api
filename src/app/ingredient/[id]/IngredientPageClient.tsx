@@ -822,6 +822,7 @@ export default function IngredientPageClient({
                 <RetailProductsPricing
                   ingredientId={id}
                   ingredientName={ingredient.name}
+                  averageUnitWeightG={ingredient.averageUnitWeightG ?? null}
                   products={products}
                   categories={categories}
                   loadingProducts={loadingProducts}

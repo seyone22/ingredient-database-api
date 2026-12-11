@@ -70,6 +70,7 @@ const getFormattedImageUrl = (product: any) => {
 interface RetailProductsPricingProps {
   ingredientId: string;
   ingredientName: string;
+  averageUnitWeightG?: number | null;
   products: any[];
   categories?: { id: string; name: string; count: number }[] | null;
   loadingProducts: boolean;
@@ -85,6 +86,7 @@ interface RetailProductsPricingProps {
 export default function RetailProductsPricing({
   ingredientId,
   ingredientName,
+  averageUnitWeightG,
   products,
   categories,
   loadingProducts,
@@ -196,8 +198,8 @@ export default function RetailProductsPricing({
 
   // Calculate Price Insights (dominant unit family + IQR outlier fencing)
   const insights = useMemo(() => {
-    return computePricingInsights(filteredProducts);
-  }, [filteredProducts]);
+    return computePricingInsights(filteredProducts, averageUnitWeightG);
+  }, [filteredProducts, averageUnitWeightG]);
 
   // 1. Debounce the user input
   useEffect(() => {
@@ -826,9 +828,22 @@ export default function RetailProductsPricing({
               </TableHeader>
               <TableBody>
                 {filteredProducts.map((product) => {
-                  const unitData = getUnitPriceData(product);
+                  const unitData = getUnitPriceData(
+                    product,
+                    averageUnitWeightG,
+                  );
                   const isBestValue = product.id === insights?.bestValue.id;
                   const isOutlier = insights?.outlierIds.has(product.id) ?? false;
+                  const isQuarantinedUnit =
+                    !unitData.isEstimated &&
+                    insights != null &&
+                    unitData.unitFamily !== insights.dominantUnit;
+                  const estWeightLabel =
+                    unitData.estimatedPieceWeightG != null
+                      ? unitData.estimatedPieceWeightG >= 1000
+                        ? `${(unitData.estimatedPieceWeightG / 1000).toFixed(1).replace(/\.0$/, "")}kg`
+                        : `${Math.round(unitData.estimatedPieceWeightG)}g`
+                      : null;
                   const displayName = sanitizeDisplayName(product.name);
                   const formattedImgUrl = getFormattedImageUrl(product);
                   const isImgFailed = imgErrorMap[product.id];
@@ -910,12 +925,24 @@ export default function RetailProductsPricing({
                         {product.currency} {product.price.toLocaleString()}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        <div className="flex flex-col items-end">
+                        <div
+                          className="flex flex-col items-end"
+                          title={
+                            unitData.isEstimated && unitData.rawUnitPrice != null
+                              ? `Sold per piece (${product.currency} ${unitData.rawUnitPrice.toFixed(2)} / unit). Normalized using ~${estWeightLabel} average piece weight.`
+                              : isQuarantinedUnit
+                                ? `Excluded from per-${insights?.dominantUnit} median because piece weight is not standardized.`
+                                : undefined
+                          }
+                        >
                           <span className="text-sm font-medium">
+                            {unitData.isEstimated ? "~" : ""}
                             {product.currency} {unitData.pricePer100.toFixed(2)}
                           </span>
                           <span className="text-[10px] text-muted-foreground">
-                            per {unitData.displayUnit}
+                            {unitData.isEstimated && estWeightLabel
+                              ? `per ${unitData.displayUnit} · est. ${estWeightLabel}`
+                              : `per ${unitData.displayUnit}`}
                           </span>
                         </div>
                       </TableCell>

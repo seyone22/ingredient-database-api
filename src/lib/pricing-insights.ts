@@ -5,6 +5,9 @@ export interface UnitPriceData {
   displayUnit: string;
   unitFamily: UnitFamily;
   normalizedQty: number;
+  isEstimated?: boolean;
+  rawUnitPrice?: number;
+  estimatedPieceWeightG?: number;
 }
 
 export interface PricingInsights<T = any> {
@@ -49,7 +52,10 @@ export function sanitizeDisplayName(rawName: string): string {
   return cleaned.replace(/\s+/g, " ").trim();
 }
 
-export function getUnitPriceData(product: any): UnitPriceData {
+export function getUnitPriceData(
+  product: any,
+  averageUnitWeightG?: number | null,
+): UnitPriceData {
   const cleanName = sanitizeDisplayName(product?.name || "").toLowerCase();
 
   let qty = Number(product?.quantity) || 0;
@@ -104,6 +110,33 @@ export function getUnitPriceData(product: any): UnitPriceData {
 
   const price = Number(product?.price) || 0;
   const isMassOrVol = baseUnit === "g" || baseUnit === "ml";
+  const isPieceUnit = ["unit", "each", "pc", "pcs", "no", "ea"].includes(
+    baseUnit,
+  );
+
+  // When a piece-sold product belongs to an ingredient with a known culinary piece weight
+  // (e.g. Papaya = 1200g, Coconut = 600g, Egg = 55g), convert to an estimated per-100g price
+  // so shoppers can compare it apples-to-apples against weighed SKUs.
+  // Ambiguous piece SKUs (where averageUnitWeightG is null, e.g. meat/fish) stay in "unit"
+  // and are quarantined from 100g medians.
+  if (
+    !isMassOrVol &&
+    isPieceUnit &&
+    typeof averageUnitWeightG === "number" &&
+    averageUnitWeightG > 0
+  ) {
+    const estimatedTotalGrams = baseQty * averageUnitWeightG;
+    return {
+      pricePer100: (price / estimatedTotalGrams) * 100,
+      displayUnit: "100g",
+      unitFamily: "100g",
+      normalizedQty: estimatedTotalGrams,
+      isEstimated: true,
+      rawUnitPrice: price / baseQty,
+      estimatedPieceWeightG: averageUnitWeightG,
+    };
+  }
+
   const pricePer100 = isMassOrVol ? (price / baseQty) * 100 : price / baseQty;
   const unitFamily: UnitFamily =
     baseUnit === "g" ? "100g" : baseUnit === "ml" ? "100ml" : "unit";
@@ -118,6 +151,7 @@ export function getUnitPriceData(product: any): UnitPriceData {
     displayUnit,
     unitFamily,
     normalizedQty: baseQty,
+    isEstimated: false,
   };
 }
 
@@ -144,12 +178,15 @@ export function computePricingInsights<
     price: number;
     source?: { name?: string };
   },
->(products: T[]): PricingInsights<T> | null {
+>(
+  products: T[],
+  averageUnitWeightG?: number | null,
+): PricingInsights<T> | null {
   if (!products.length) return null;
 
   const processed = products.map((p) => ({
     ...p,
-    ...getUnitPriceData(p),
+    ...getUnitPriceData(p, averageUnitWeightG),
   }));
 
   const valid = processed.filter(
