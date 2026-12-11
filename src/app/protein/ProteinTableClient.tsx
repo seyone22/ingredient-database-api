@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { getLocalNames } from "@/lib/ingredient-seo";
+import ProteinChartsClient from "./ProteinChartsClient";
 
 export interface ProteinIndexItem {
   id: string;
@@ -42,9 +43,9 @@ export default function ProteinTableClient({
 }: {
   items: ProteinIndexItem[];
 }) {
-  const [category, setCategory] = useState<"All" | "Plant" | "Animal" | "Dairy">(
-    "All",
-  );
+  const [category, setCategory] = useState<
+    "All" | "Plant" | "Animal" | "Dairy"
+  >("All");
   const [query, setQuery] = useState("");
 
   const maxCost = useMemo(
@@ -94,15 +95,15 @@ export default function ProteinTableClient({
         </div>
       </div>
 
+      {filtered.length > 0 && <ProteinChartsClient items={filtered} />}
+
       <div className="rounded-xl border border-border overflow-x-auto bg-card shadow-xs">
         <table className="w-full text-left border-collapse text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
               <th className="py-3 px-4 font-semibold w-12">#</th>
               <th className="py-3 px-4 font-semibold">Food</th>
-              <th className="py-3 px-4 font-semibold">
-                LKR / 100g Protein
-              </th>
+              <th className="py-3 px-4 font-semibold">LKR / 100g Protein</th>
               <th className="py-3 px-4 font-semibold text-right">
                 Protein / 100g
               </th>
@@ -190,7 +191,9 @@ export default function ProteinTableClient({
                       </span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Supermarket: </span>
+                      <span className="text-muted-foreground">
+                        Supermarket:{" "}
+                      </span>
                       <span className="text-foreground font-semibold">
                         {formatLkr(item.supermarketPricePerKg)}
                       </span>

@@ -19,6 +19,7 @@
     "cmdk": "^1.1.1",
     "cn": "^0.3.0",
     "dotenv": "^17.2.3",
+    "echarts": "^6.1.0",
     "lucide-react": "^1.0.1",
     "module-alias": "^2.2.3",
     "next": "15.5.9",

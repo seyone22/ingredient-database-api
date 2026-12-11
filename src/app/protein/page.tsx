@@ -60,9 +60,9 @@ export default async function ProteinPage() {
   const priciest = items[items.length - 1];
   const spreadMultiple =
     cheapestOverall && priciest && cheapestOverall.lkrPer100gProtein > 0
-      ? (priciest.lkrPer100gProtein / cheapestOverall.lkrPer100gProtein).toFixed(
-          1,
-        )
+      ? (
+          priciest.lkrPer100gProtein / cheapestOverall.lkrPer100gProtein
+        ).toFixed(1)
       : null;
 
   const jsonLd = {
@@ -142,7 +142,10 @@ export default async function ProteinPage() {
         {items.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {cheapestOverall && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5 space-y-1">
+              <Link
+                href={`/ingredient/${cheapestOverall.slug}`}
+                className="block rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5 space-y-1 hover:border-emerald-500/60 transition-colors"
+              >
                 <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   Cheapest Overall
                 </span>
@@ -156,11 +159,14 @@ export default async function ProteinPage() {
                   {cheapestOverall.proteinPer100g}g protein per 100g ·{" "}
                   {formatLkr(cheapestOverall.bestPricePerKg)}/kg
                 </p>
-              </div>
+              </Link>
             )}
 
             {cheapestAnimal && (
-              <div className="rounded-xl border border-border bg-card p-5 space-y-1">
+              <Link
+                href={`/ingredient/${cheapestAnimal.slug}`}
+                className="block rounded-xl border border-border bg-card p-5 space-y-1 hover:border-primary/50 transition-colors"
+              >
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Dumbbell className="w-3.5 h-3.5 text-primary" /> Cheapest
                   Animal Protein
@@ -175,11 +181,14 @@ export default async function ProteinPage() {
                   {cheapestAnimal.proteinPer100g}g protein per 100g ·{" "}
                   {formatLkr(cheapestAnimal.bestPricePerKg)}/kg
                 </p>
-              </div>
+              </Link>
             )}
 
             {priciest && spreadMultiple && (
-              <div className="rounded-xl border border-border bg-card p-5 space-y-1">
+              <Link
+                href={`/ingredient/${priciest.slug}`}
+                className="block rounded-xl border border-border bg-card p-5 space-y-1 hover:border-primary/50 transition-colors"
+              >
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Scale className="w-3.5 h-3.5 text-primary" /> Priciest on
                   List
@@ -194,7 +203,7 @@ export default async function ProteinPage() {
                   {spreadMultiple}x more expensive per gram than{" "}
                   {cheapestOverall?.name}
                 </p>
-              </div>
+              </Link>
             )}
           </div>
         )}
@@ -225,10 +234,10 @@ export default async function ProteinPage() {
               per 100g)) × 100
             </code>
             . Nutrition figures come directly from{" "}
-            <strong>USDA FoodData Central</strong>; retail prices combine
-            45-day <strong>DCS Colombo Weekly Retail</strong> open-market
-            averages and live 5-chain supermarket medians (Keells, Cargills,
-            Arpico, SPAR, Glomark).
+            <strong>USDA FoodData Central</strong>; retail prices combine 45-day{" "}
+            <strong>DCS Colombo Weekly Retail</strong> open-market averages and
+            live 5-chain supermarket medians (Keells, Cargills, Arpico, SPAR,
+            Glomark).
           </p>
           <p>
             <strong>Practical caveats:</strong> Dehydrated animal foods like{" "}
