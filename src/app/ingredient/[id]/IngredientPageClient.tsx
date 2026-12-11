@@ -22,6 +22,9 @@ import Footer from "@/components/footer/Footer";
 import IngredientGraphExplorer from "@/components/IngredientGraphExplorer";
 import NutritionFacts from "@/components/NutritionFacts";
 import NavBar from "@/components/navbar/NavBar";
+import OpenMarketPricesCard, {
+  type IngredientMarketPricesPayload,
+} from "@/components/OpenMarketPricesCard";
 import RetailProductsPricing from "@/components/RetailProductsPricing";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +51,7 @@ export interface IngredientPageClientProps {
     relation: string;
     level?: number;
   } | null;
+  initialMarketPrices?: IngredientMarketPricesPayload | null;
   localNames?: string[];
   initialErrorType?: "not_found" | "service_unavailable" | null;
 }
@@ -58,6 +62,7 @@ export default function IngredientPageClient({
   initialProducts,
   initialCategories,
   initialResolvedFrom,
+  initialMarketPrices = null,
   localNames = [],
   initialErrorType = null,
 }: IngredientPageClientProps) {
@@ -811,6 +816,8 @@ export default function IngredientPageClient({
                 />
 
                 <Separator className="bg-border/50" />
+
+                <OpenMarketPricesCard marketPrices={initialMarketPrices} />
 
                 <RetailProductsPricing
                   ingredientId={id}

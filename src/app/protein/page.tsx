@@ -137,6 +137,17 @@ export default async function ProteinPage() {
             5-chain supermarket medians (Keells, Cargills, Arpico, SPAR,
             Glomark).
           </p>
+          <p className="text-xs text-muted-foreground max-w-3xl">
+            <strong className="text-foreground">
+              Strict direct pricing only:
+            </strong>{" "}
+            substitute products are never used in Protein Index calculations.
+            Where an item has no online supermarket listings (such as fresh
+            local fish or beef), its price comes directly from official DCS
+            Colombo Weekly Retail open-market surveys — shown on each
+            ingredient&apos;s page under{" "}
+            <em>Live Open Market &amp; Economic Centre Prices</em>.
+          </p>
         </header>
 
         {items.length > 0 && (

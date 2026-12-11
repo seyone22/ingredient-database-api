@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
+import type { IngredientMarketPricesPayload } from "@/components/OpenMarketPricesCard";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import {
   getLocalNames,
@@ -79,16 +80,26 @@ const getIngredientBundle = cache(async (idOrSlug: string) => {
   }
 
   const resolvedId = ingredient?.id ? String(ingredient.id) : normalizedParam;
-  const priceRes = ingredient
-    ? await fetchFromBackendApi<PriceApiPayload>(
-        `/ingredients/${encodeURIComponent(resolvedId)}/price`,
-        {
-          timeoutMs: 12000,
-          retries: 1,
-          next: { revalidate: 3600 },
-        },
-      )
-    : null;
+  const [priceRes, marketPricesRes] = ingredient
+    ? await Promise.all([
+        fetchFromBackendApi<PriceApiPayload>(
+          `/ingredients/${encodeURIComponent(resolvedId)}/price`,
+          {
+            timeoutMs: 12000,
+            retries: 1,
+            next: { revalidate: 3600 },
+          },
+        ),
+        fetchFromBackendApi<IngredientMarketPricesPayload>(
+          `/ingredients/${encodeURIComponent(resolvedId)}/market-prices`,
+          {
+            timeoutMs: 10000,
+            retries: 0,
+            next: { revalidate: 3600 },
+          },
+        ).catch(() => null),
+      ])
+    : [null, null];
 
   const products = priceRes?.ok
     ? (priceRes.data?.products ?? priceRes.data?.prices ?? [])
@@ -97,12 +108,16 @@ const getIngredientBundle = cache(async (idOrSlug: string) => {
   const resolvedFrom = priceRes?.ok
     ? (priceRes.data?.resolvedFrom ?? null)
     : null;
+  const marketPrices = marketPricesRes?.ok
+    ? (marketPricesRes.data ?? null)
+    : null;
 
   return {
     ingredient,
     products,
     categories,
     resolvedFrom,
+    marketPrices,
     status: ingRes.status,
     isWakingUp: Boolean(ingRes.isWakingUp || ingRes.data?.isWakingUp),
   };
@@ -257,6 +272,7 @@ export default async function IngredientPage({
     products,
     categories,
     resolvedFrom,
+    marketPrices,
     status,
     isWakingUp,
   } = await getIngredientBundle(id);
@@ -273,7 +289,9 @@ export default async function IngredientPage({
     }
   }
 
-  const rawName = ingredient ? String(ingredient.name || "Ingredient") : "Ingredient";
+  const rawName = ingredient
+    ? String(ingredient.name || "Ingredient")
+    : "Ingredient";
   const displayName = toTitleCase(rawName);
   const canonicalSlug = ingredient?.name
     ? slugifyIngredient(rawName) || id
@@ -357,6 +375,7 @@ export default async function IngredientPage({
         initialProducts={products}
         initialCategories={categories}
         initialResolvedFrom={resolvedFrom}
+        initialMarketPrices={marketPrices}
         localNames={localNames}
         initialErrorType={
           !ingredient
