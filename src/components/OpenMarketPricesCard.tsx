@@ -122,8 +122,8 @@ export default function OpenMarketPricesCard({
           variant="outline"
           className="text-[11px] border-emerald-600/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
         >
-          Direct Market Data · {summary?.marketCount ?? rows.length}{" "}
-          {(summary?.marketCount ?? rows.length) === 1 ? "Market" : "Markets"}
+          Direct Market Data · {rows.length}{" "}
+          {rows.length === 1 ? "Feed" : "Feeds"}
         </Badge>
       </div>
 
@@ -138,7 +138,7 @@ export default function OpenMarketPricesCard({
               {dcsRow.unit}
             </div>
             <div className="text-[11px] text-muted-foreground truncate">
-              {dcsRow.rawItemName} · {dcsRow.priceDate}
+              {dcsRow.rawItemName} · Weekly bulletin · {dcsRow.priceDate}
             </div>
           </div>
         )}
@@ -193,7 +193,9 @@ export default function OpenMarketPricesCard({
               <th className="py-2.5 px-3 font-semibold">Reported Item</th>
               <th className="py-2.5 px-3 font-semibold">Channel</th>
               <th className="py-2.5 px-3 font-semibold text-right">Price</th>
-              <th className="py-2.5 px-3 font-semibold text-right">Date</th>
+              <th className="py-2.5 px-3 font-semibold text-right">
+                Date &amp; Cadence
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
@@ -224,8 +226,19 @@ export default function OpenMarketPricesCard({
                 <td className="py-2.5 px-3 text-right font-mono font-bold text-foreground whitespace-nowrap">
                   {fmtLkr(row.normalizedPrice ?? row.priceAvg)} / {row.unit}
                 </td>
-                <td className="py-2.5 px-3 text-right font-mono text-xs text-muted-foreground whitespace-nowrap">
-                  {row.priceDate}
+                <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                  <div className="font-mono text-xs text-muted-foreground">
+                    {row.priceDate}
+                  </div>
+                  <div
+                    className={`text-[10px] font-medium uppercase tracking-wider ${
+                      row.periodType === "weekly"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-emerald-600/80 dark:text-emerald-400/80"
+                    }`}
+                  >
+                    {row.periodType === "weekly" ? "Weekly" : "Daily"}
+                  </div>
                 </td>
               </tr>
             ))}
