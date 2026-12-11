@@ -11,7 +11,7 @@ import {
 } from "@/lib/ingredient-seo";
 import IngredientPageClient from "./IngredientPageClient";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 interface IngredientApiPayload {
   ingredient?: any;
@@ -44,7 +44,7 @@ const getIngredientBundle = cache(async (idOrSlug: string) => {
     {
       timeoutMs: 12000,
       retries: 1,
-      next: { revalidate: 3600 },
+      next: { revalidate: 300 },
     },
   );
 
@@ -58,7 +58,7 @@ const getIngredientBundle = cache(async (idOrSlug: string) => {
       {
         timeoutMs: 10000,
         retries: 0,
-        next: { revalidate: 3600 },
+        next: { revalidate: 300 },
       },
     );
     const results = searchRes.ok ? (searchRes.data?.results ?? []) : [];
@@ -72,7 +72,7 @@ const getIngredientBundle = cache(async (idOrSlug: string) => {
         {
           timeoutMs: 12000,
           retries: 1,
-          next: { revalidate: 3600 },
+          next: { revalidate: 300 },
         },
       );
       ingredient = ingRes.ok ? (ingRes.data?.ingredient ?? null) : null;
@@ -87,7 +87,7 @@ const getIngredientBundle = cache(async (idOrSlug: string) => {
           {
             timeoutMs: 12000,
             retries: 1,
-            next: { revalidate: 3600 },
+            next: { revalidate: 300 },
           },
         ),
         fetchFromBackendApi<IngredientMarketPricesPayload>(
@@ -95,7 +95,7 @@ const getIngredientBundle = cache(async (idOrSlug: string) => {
           {
             timeoutMs: 10000,
             retries: 0,
-            next: { revalidate: 3600 },
+            next: { revalidate: 300 },
           },
         ).catch(() => null),
       ])
