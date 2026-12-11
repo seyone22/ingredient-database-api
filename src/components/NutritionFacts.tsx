@@ -327,22 +327,22 @@ export default function NutritionFacts({
         {/* Visual Ratio breakdown and metrics */}
         <div className="space-y-5 flex flex-col justify-start w-full">
           {/* Energy Density Card */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between p-5 bg-muted/40 border border-muted/80 rounded-2xl gap-4 shadow-xs">
-            <div className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between p-5 bg-muted/40 border border-muted/80 rounded-2xl gap-4 shadow-xs">
+            <div className="space-y-1 shrink-0 whitespace-nowrap">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                 Energy Density
               </span>
-              <div className="flex items-baseline gap-1">
-                <span className="text-4xl font-extrabold tracking-tight">
+              <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                <span className="text-4xl font-extrabold tracking-tight tabular-nums">
                   {nutrition.caloriesKcal || 0}
                 </span>
-                <span className="text-muted-foreground text-sm font-semibold uppercase">
+                <span className="text-muted-foreground text-sm font-semibold uppercase whitespace-nowrap">
                   kcal / 100g
                 </span>
               </div>
             </div>
             {badges.length > 0 && (
-              <div className="flex flex-row flex-wrap sm:flex-nowrap gap-1.5 justify-start sm:justify-end items-center">
+              <div className="flex flex-row flex-wrap gap-1.5 justify-start sm:justify-end items-center">
                 {badges.map((b, idx) => (
                   <Badge
                     key={idx}
