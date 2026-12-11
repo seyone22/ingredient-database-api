@@ -3,6 +3,7 @@
 import { ArrowDownRight, ArrowUpRight, Minus, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import IngredientThumb from "@/components/IngredientThumb";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { getLocalNames } from "@/lib/ingredient-seo";
@@ -11,6 +12,7 @@ export interface PriceTodayItem {
   id: string;
   name: string;
   slug: string;
+  imageUrl?: string | null;
   priceUnit?: string;
   productCount: number;
   storeCount: number;
@@ -194,24 +196,34 @@ export default function PricesTableClient({
               return (
                 <tr
                   key={item.id}
-                  className="hover:bg-muted/25 transition-colors"
+                  className="group hover:bg-muted/25 transition-colors"
                 >
                   <td className="py-3.5 px-4 align-top">
-                    <Link
-                      href={`/ingredient/${item.slug}`}
-                      className="font-semibold capitalize text-foreground hover:text-primary transition-colors block"
-                    >
-                      {item.name}
-                    </Link>
-                    {localNames.length > 0 && (
-                      <span className="text-xs text-muted-foreground block mt-0.5">
-                        {localNames.join(" · ")}
-                      </span>
-                    )}
-                    <span className="text-[11px] text-muted-foreground/80">
-                      {item.productCount} SKUs across {item.storeCount}{" "}
-                      {item.storeCount === 1 ? "chain" : "chains"}
-                    </span>
+                    <div className="flex items-start gap-3">
+                      <Link
+                        href={`/ingredient/${item.slug}`}
+                        className="h-10 w-10 rounded-lg overflow-hidden border border-border/70 bg-muted/40 shrink-0 flex items-center justify-center mt-0.5"
+                      >
+                        <IngredientThumb src={item.imageUrl} name={item.name} />
+                      </Link>
+                      <div className="min-w-0">
+                        <Link
+                          href={`/ingredient/${item.slug}`}
+                          className="font-semibold capitalize text-foreground hover:text-primary transition-colors block"
+                        >
+                          {item.name}
+                        </Link>
+                        {localNames.length > 0 && (
+                          <span className="text-xs text-muted-foreground block mt-0.5">
+                            {localNames.join(" · ")}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-muted-foreground/80">
+                          {item.productCount} SKUs across {item.storeCount}{" "}
+                          {item.storeCount === 1 ? "chain" : "chains"}
+                        </span>
+                      </div>
+                    </div>
                   </td>
 
                   <td className="py-3.5 px-4 align-top whitespace-nowrap">
