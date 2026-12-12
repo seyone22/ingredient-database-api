@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Footer from "@/components/footer/Footer";
+import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
@@ -72,6 +73,7 @@ interface CategoryPriceItem {
   id: string;
   name: string;
   slug: string;
+  imageUrl?: string | null;
   unit: string;
   openMarketPrice: number | null;
   supermarketMedian: number | null;
@@ -245,20 +247,33 @@ export default async function PriceCategoryPage({
                   return (
                     <tr
                       key={item.id}
-                      className="hover:bg-muted/20 transition-colors"
+                      className="group hover:bg-muted/20 transition-colors"
                     >
                       <td className="py-3 px-4">
-                        <Link
-                          href={`/ingredient/${item.slug}`}
-                          className="font-semibold capitalize text-foreground hover:text-primary transition-colors"
-                        >
-                          {item.name}
-                        </Link>
-                        {localNames.length > 0 && (
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            {localNames.join(" · ")}
+                        <div className="flex items-center gap-3">
+                          <Link
+                            href={`/ingredient/${item.slug}`}
+                            className="h-10 w-10 rounded-lg overflow-hidden border border-border/70 bg-muted/40 shrink-0 flex items-center justify-center"
+                          >
+                            <IngredientThumb
+                              src={item.imageUrl}
+                              name={item.name}
+                            />
+                          </Link>
+                          <div className="min-w-0">
+                            <Link
+                              href={`/ingredient/${item.slug}`}
+                              className="font-semibold capitalize text-foreground hover:text-primary transition-colors block"
+                            >
+                              {item.name}
+                            </Link>
+                            {localNames.length > 0 && (
+                              <div className="text-xs text-muted-foreground mt-0.5">
+                                {localNames.join(" · ")}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                         {item.openMarketPrice !== null

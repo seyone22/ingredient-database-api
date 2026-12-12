@@ -3,6 +3,7 @@
 import { Info, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import IngredientThumb from "@/components/IngredientThumb";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { getLocalNames } from "@/lib/ingredient-seo";
@@ -12,6 +13,7 @@ export interface ProteinIndexItem {
   id: string;
   name: string;
   slug: string;
+  imageUrl?: string | null;
   category: "Plant" | "Animal" | "Dairy";
   proteinPer100g: number;
   caloriesPer100g: number | null;
@@ -125,37 +127,47 @@ export default function ProteinTableClient({
               return (
                 <tr
                   key={item.id}
-                  className="hover:bg-muted/25 transition-colors"
+                  className="group hover:bg-muted/25 transition-colors"
                 >
                   <td className="py-3.5 px-4 align-top font-mono text-xs text-muted-foreground font-semibold">
                     {idx + 1}
                   </td>
                   <td className="py-3.5 px-4 align-top">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-start gap-3">
                       <Link
                         href={`/ingredient/${item.slug}`}
-                        className="font-semibold capitalize text-foreground hover:text-primary transition-colors"
+                        className="h-10 w-10 rounded-lg overflow-hidden border border-border/70 bg-muted/40 shrink-0 flex items-center justify-center mt-0.5"
                       >
-                        {item.name}
+                        <IngredientThumb src={item.imageUrl} name={item.name} />
                       </Link>
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] px-1.5 py-0 h-4 font-semibold ${CATEGORY_BADGE[item.category]}`}
-                      >
-                        {item.category}
-                      </Badge>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Link
+                            href={`/ingredient/${item.slug}`}
+                            className="font-semibold capitalize text-foreground hover:text-primary transition-colors"
+                          >
+                            {item.name}
+                          </Link>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] px-1.5 py-0 h-4 font-semibold ${CATEGORY_BADGE[item.category]}`}
+                          >
+                            {item.category}
+                          </Badge>
+                        </div>
+                        {localNames.length > 0 && (
+                          <span className="text-xs text-muted-foreground block mt-0.5">
+                            {localNames.join(" · ")}
+                          </span>
+                        )}
+                        {item.note && (
+                          <p className="text-[11px] text-muted-foreground/90 mt-1 flex items-start gap-1 max-w-sm">
+                            <Info className="w-3 h-3 shrink-0 mt-0.5 text-muted-foreground" />
+                            <span>{item.note}</span>
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    {localNames.length > 0 && (
-                      <span className="text-xs text-muted-foreground block mt-0.5">
-                        {localNames.join(" · ")}
-                      </span>
-                    )}
-                    {item.note && (
-                      <p className="text-[11px] text-muted-foreground/90 mt-1 flex items-start gap-1 max-w-sm">
-                        <Info className="w-3 h-3 shrink-0 mt-0.5 text-muted-foreground" />
-                        <span>{item.note}</span>
-                      </p>
-                    )}
                   </td>
 
                   <td className="py-3.5 px-4 align-top min-w-[200px]">

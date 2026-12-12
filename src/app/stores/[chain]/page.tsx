@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Footer from "@/components/footer/Footer";
+import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
@@ -54,6 +55,7 @@ interface StoreIngredientItem {
   id: string;
   name: string;
   slug: string;
+  imageUrl?: string | null;
   unit: string;
   storePrice: number;
   storeProductName: string;
@@ -274,28 +276,43 @@ export default async function StoreHubPage({
                   return (
                     <tr
                       key={item.id}
-                      className="hover:bg-muted/20 transition-colors"
+                      className="group hover:bg-muted/20 transition-colors"
                     >
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center gap-3">
                           <Link
                             href={`/ingredient/${item.slug}`}
-                            className="font-semibold capitalize text-foreground hover:text-primary transition-colors"
+                            className="h-10 w-10 rounded-lg overflow-hidden border border-border/70 bg-muted/40 shrink-0 flex items-center justify-center"
                           >
-                            {item.name}
+                            <IngredientThumb
+                              src={item.imageUrl}
+                              name={item.name}
+                            />
                           </Link>
-                          {item.isCheapest && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] px-1.5 py-0 h-4 border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                            >
-                              Cheapest
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-md">
-                          {item.storeProductName}
-                          {localNames.length > 0 ? ` · ${localNames[0]}` : ""}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Link
+                                href={`/ingredient/${item.slug}`}
+                                className="font-semibold capitalize text-foreground hover:text-primary transition-colors"
+                              >
+                                {item.name}
+                              </Link>
+                              {item.isCheapest && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 h-4 border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                >
+                                  Cheapest
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-md">
+                              {item.storeProductName}
+                              {localNames.length > 0
+                                ? ` · ${localNames[0]}`
+                                : ""}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-foreground whitespace-nowrap">
