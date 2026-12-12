@@ -146,7 +146,11 @@ export default function RecipePricingPage() {
         lines.push(`    -> ${offer.itemOffered?.name} [${store}]`);
         lines.push(`    -> Rs. ${offer.basketCost?.toFixed(2)} (${pricingType})`);
       } else {
-        lines.push(`${checkMark} ${ing.name} (${req}) - (Unpriced / Pantry)`);
+        const status =
+          ing.status === "pantry" || ing.status === "excluded"
+            ? "(Unpriced / Pantry)"
+            : "(Unavailable / Not Found)";
+        lines.push(`${checkMark} ${ing.name} (${req}) - ${status}`);
       }
     });
 
@@ -718,7 +722,8 @@ export default function RecipePricingPage() {
                   {result.recipeIngredient?.map((ing: HowToSupply, idx) => {
                     const offer = ing.offers?.[0];
                     const isPriced = ing.status === "priced" && !!offer;
-                    const isExcluded = ing.status === "excluded";
+                    const isPantry =
+                      ing.status === "pantry" || ing.status === "excluded";
                     const itemKey = `${ing.name}-${idx}`;
                     const isChecked = checkedItems[itemKey] === true;
 
@@ -795,7 +800,7 @@ export default function RecipePricingPage() {
                                 </Badge>
                               )}
 
-                              {isExcluded && (
+                              {isPantry && (
                                 <Badge
                                   variant="outline"
                                   className="text-[9px] px-1.5 py-0 h-4 bg-muted text-muted-foreground"
@@ -836,9 +841,9 @@ export default function RecipePricingPage() {
                               </div>
                             ) : (
                               <p className="text-xs text-muted-foreground italic">
-                                {isExcluded
+                                {isPantry
                                   ? "Assumed at home (Rs. 0.00)"
-                                  : "No supermarket match available"}
+                                  : "Unavailable / Not Found"}
                               </p>
                             )}
                           </div>
