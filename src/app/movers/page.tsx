@@ -82,7 +82,7 @@ function formatLkr(price: number): string {
 export default async function MoversPage() {
   const res = await fetchFromBackendApi<MoversResponse>(
     "/ingredients/movers?limit=15",
-    { timeoutMs: 12000, retries: 1, next: { revalidate: 1800 } },
+    { timeoutMs: 12000, retries: 1, cache: "no-store" },
   );
 
   const drops = res.ok && Array.isArray(res.data?.drops) ? res.data.drops : [];

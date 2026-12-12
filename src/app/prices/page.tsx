@@ -44,7 +44,7 @@ interface PricesTodayResponse {
 export default async function PricesTodayPage() {
   const res = await fetchFromBackendApi<PricesTodayResponse>(
     "/ingredients/prices-today?limit=35",
-    { timeoutMs: 12000, retries: 1, next: { revalidate: 1800 } },
+    { timeoutMs: 12000, retries: 1, cache: "no-store" },
   );
 
   const items = res.ok && Array.isArray(res.data?.items) ? res.data.items : [];

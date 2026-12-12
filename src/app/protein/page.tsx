@@ -47,7 +47,7 @@ function formatLkr(v: number): string {
 export default async function ProteinPage() {
   const res = await fetchFromBackendApi<ProteinIndexResponse>(
     "/ingredients/protein-index",
-    { timeoutMs: 12000, retries: 1, next: { revalidate: 3600 } },
+    { timeoutMs: 12000, retries: 1, cache: "no-store" },
   );
 
   const items = res.ok && Array.isArray(res.data?.items) ? res.data.items : [];

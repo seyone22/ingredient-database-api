@@ -128,7 +128,7 @@ export default async function PriceCategoryPage({
 
   const res = await fetchFromBackendApi<CategoryPricesResponse>(
     `/ingredients/by-category/${encodeURIComponent(slug)}`,
-    { timeoutMs: 12000, retries: 1, next: { revalidate: 1800 } },
+    { timeoutMs: 12000, retries: 1, cache: "no-store" },
   );
 
   const items = res.ok && Array.isArray(res.data?.items) ? res.data.items : [];
