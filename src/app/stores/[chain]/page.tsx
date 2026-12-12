@@ -184,22 +184,22 @@ export default async function StoreHubPage({
             </Badge>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground flex items-center gap-3 flex-wrap">
-            <StoreLogo store={slug} size="md" />
+            <StoreLogo store={slug} size="lg" />
             <span>{info.fullName} Prices Today in Sri Lanka</span>
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">
             {info.description}
           </p>
 
-          <div className="flex flex-wrap gap-1.5 pt-2">
+          <div className="flex flex-wrap gap-2 pt-2">
             {Object.entries(STORE_CHAINS).map(([sSlug, sInfo]) => (
               <Link
                 key={sSlug}
                 href={`/stores/${sSlug}`}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                   sSlug === slug
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-card text-muted-foreground border-border hover:text-foreground"
+                    ? "border-primary bg-card text-primary shadow-xs ring-2 ring-primary/15"
+                    : "bg-card text-muted-foreground border-border hover:border-foreground/30 hover:text-foreground"
                 }`}
               >
                 <StoreLogo store={sSlug} size="sm" />
