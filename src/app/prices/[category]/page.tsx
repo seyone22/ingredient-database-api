@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import Footer from "@/components/footer/Footer";
 import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
+import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import { getLocalNames } from "@/lib/ingredient-seo";
@@ -290,9 +291,13 @@ export default async function PriceCategoryPage({
                             {item.cheapestStore && (
                               <Link
                                 href={`/stores/${item.cheapestStore.toLowerCase()}`}
-                                className="text-[11px] text-primary hover:underline"
+                                className="inline-flex items-center justify-end gap-1 text-[11px] text-primary hover:underline mt-0.5"
                               >
-                                {item.cheapestStore}
+                                <StoreLogo
+                                  store={item.cheapestStore}
+                                  size="xs"
+                                />
+                                <span>{item.cheapestStore}</span>
                               </Link>
                             )}
                           </div>

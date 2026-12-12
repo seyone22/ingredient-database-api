@@ -13,6 +13,7 @@ import { cache } from "react";
 import Footer from "@/components/footer/Footer";
 import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
+import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -304,8 +305,9 @@ export default async function PrePricedRecipePage({
                     className="rounded-lg border border-border/70 bg-muted/30 p-3 space-y-1"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm text-foreground">
-                        {store.storeName}
+                      <span className="font-semibold text-sm text-foreground inline-flex items-center gap-1.5">
+                        <StoreLogo store={store.storeName} size="xs" />
+                        <span>{store.storeName}</span>
                       </span>
                       <Badge variant="secondary" className="text-[10px]">
                         {store.itemCount} items

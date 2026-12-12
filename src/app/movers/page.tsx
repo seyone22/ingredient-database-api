@@ -11,6 +11,7 @@ import Link from "next/link";
 import Footer from "@/components/footer/Footer";
 import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
+import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 
@@ -182,9 +183,10 @@ export default async function MoversPage() {
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Badge
                               variant="outline"
-                              className="text-[10px] px-1.5 py-0 h-4"
+                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0 h-5"
                             >
-                              {item.store}
+                              <StoreLogo store={item.store} size="xs" />
+                              <span>{item.store}</span>
                             </Badge>
                             {item.ingredientName && (
                               <span className="capitalize truncate">
@@ -262,9 +264,10 @@ export default async function MoversPage() {
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Badge
                               variant="outline"
-                              className="text-[10px] px-1.5 py-0 h-4"
+                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0 h-5"
                             >
-                              {item.store}
+                              <StoreLogo store={item.store} size="xs" />
+                              <span>{item.store}</span>
                             </Badge>
                             {item.ingredientName && (
                               <span className="capitalize truncate">

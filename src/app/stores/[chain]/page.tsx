@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import Footer from "@/components/footer/Footer";
 import IngredientThumb from "@/components/IngredientThumb";
 import NavBar from "@/components/navbar/NavBar";
+import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import { getLocalNames } from "@/lib/ingredient-seo";
@@ -182,8 +183,9 @@ export default async function StoreHubPage({
               })}
             </Badge>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-            {info.fullName} Prices Today in Sri Lanka
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground flex items-center gap-3 flex-wrap">
+            <StoreLogo store={slug} size="md" />
+            <span>{info.fullName} Prices Today in Sri Lanka</span>
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">
             {info.description}
@@ -194,13 +196,14 @@ export default async function StoreHubPage({
               <Link
                 key={sSlug}
                 href={`/stores/${sSlug}`}
-                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
                   sSlug === slug
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-card text-muted-foreground border-border hover:text-foreground"
                 }`}
               >
-                {sInfo.name}
+                <StoreLogo store={sSlug} size="sm" />
+                <span>{sInfo.name}</span>
               </Link>
             ))}
           </div>

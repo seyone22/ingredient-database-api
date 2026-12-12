@@ -5,6 +5,7 @@ import { PRICE_CATEGORIES } from "@/app/prices/[category]/page";
 import { STORE_CHAINS } from "@/app/stores/[chain]/page";
 import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
+import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
 import PricesTableClient, { type PriceTodayItem } from "./PricesTableClient";
@@ -151,9 +152,10 @@ export default async function PricesTodayPage() {
                 <Link
                   key={storeSlug}
                   href={`/stores/${storeSlug}`}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
                 >
-                  {info.name}
+                  <StoreLogo store={storeSlug} size="sm" />
+                  <span>{info.name}</span>
                 </Link>
               ))}
               <Link
@@ -187,8 +189,9 @@ export default async function PricesTodayPage() {
                   <Store className="w-3.5 h-3.5 text-primary" /> Most Cheapest
                   Picks Today
                 </span>
-                <div className="text-2xl font-extrabold text-foreground">
-                  {topStore[0]}
+                <div className="text-2xl font-extrabold text-foreground flex items-center gap-2">
+                  <StoreLogo store={topStore[0]} size="md" />
+                  <span>{topStore[0]}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Lowest entry price on {topStore[1]} of {items.length} staples

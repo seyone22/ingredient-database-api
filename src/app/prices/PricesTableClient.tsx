@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Minus, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import IngredientThumb from "@/components/IngredientThumb";
+import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { getLocalNames } from "@/lib/ingredient-seo";
@@ -236,9 +237,10 @@ export default function PricesTableClient({
                     <div className="flex items-center gap-1.5 mt-1">
                       <Badge
                         variant="outline"
-                        className={`text-[10px] px-1.5 py-0 h-5 font-semibold ${badgeStyle}`}
+                        className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0 h-5 font-semibold ${badgeStyle}`}
                       >
-                        {item.cheapestStore}
+                        <StoreLogo store={item.cheapestStore} size="xs" />
+                        <span>{item.cheapestStore}</span>
                       </Badge>
                       <span
                         className="text-[11px] text-muted-foreground max-w-[160px] truncate"
