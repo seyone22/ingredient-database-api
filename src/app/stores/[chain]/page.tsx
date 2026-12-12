@@ -179,9 +179,6 @@ export default async function StoreHubPage({
                 year: "numeric",
               })}
             </Badge>
-            <Badge variant="outline" className="text-xs">
-              100% Free Multi-Store Comparison
-            </Badge>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
             {info.fullName} Prices Today in Sri Lanka
