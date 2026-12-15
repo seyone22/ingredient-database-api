@@ -93,10 +93,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { chain } = await params;
   const info = STORE_CHAINS[chain.toLowerCase()];
-  if (!info) return { title: "Store Not Found | FoodRepo" };
+  if (!info) return { title: "Store Not Found" };
 
   return {
-    title: `${info.fullName} Prices Today in Sri Lanka (vs. Other Supermarkets) | FoodRepo`,
+    title: `${info.fullName} Prices Today in Sri Lanka (vs. Other Supermarkets)`,
     description: info.description,
     alternates: { canonical: `/stores/${chain.toLowerCase()}` },
     openGraph: {

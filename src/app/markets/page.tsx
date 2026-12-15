@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title:
-    "Sri Lanka Economic Centres (DECs), Fish Markets & Sunday Pola Prices | FoodRepo",
+    "Sri Lanka Economic Centres (DECs), Fish Markets & Sunday Pola Prices",
   description:
     "Live wholesale and open-market retail food prices across Sri Lanka's Dedicated Economic Centres (Dambulla, Peliyagoda Manning, Meegoda, Narahenpita, Nuwara Eliya, Keppetipola, Thambuththegama, Veyangoda), fish markets, and Sunday polas.",
   keywords: [

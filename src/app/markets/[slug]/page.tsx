@@ -56,11 +56,11 @@ export async function generateMetadata({
   );
   const market = res.ok ? res.data?.market : null;
   if (!market) {
-    return { title: "Market Not Found | FoodRepo" };
+    return { title: "Market Not Found" };
   }
 
   return {
-    title: `${market.name} Prices Today (${market.district || "Sri Lanka"}) | FoodRepo`,
+    title: `${market.name} Prices Today (${market.district || "Sri Lanka"})`,
     description: `Live daily wholesale and retail produce, fish, and staple prices at ${market.name}${market.district ? ` (${market.district} District)` : ""}, Sri Lanka. Updated from official HARTI, CBSL, and DCS market feeds.`,
     alternates: { canonical: `/markets/${market.slug}` },
     openGraph: {

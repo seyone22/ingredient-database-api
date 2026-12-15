@@ -103,10 +103,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { category } = await params;
   const meta = PRICE_CATEGORIES[category.toLowerCase()];
-  if (!meta) return { title: "Category Not Found | FoodRepo" };
+  if (!meta) return { title: "Category Not Found" };
 
   return {
-    title: `Sri Lanka ${meta.title} Prices Today (Supermarkets & Open Market) | FoodRepo`,
+    title: `Sri Lanka ${meta.title} Prices Today (Supermarkets & Open Market)`,
     description: meta.description,
     alternates: { canonical: `/prices/${category.toLowerCase()}` },
     openGraph: {
