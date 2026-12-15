@@ -80,6 +80,41 @@ export const metadata: Metadata = {
   },
 };
 
+const rootJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://food.seyone.dev/#organization",
+      name: "FoodRepo",
+      alternateName: "FoodRepo Sri Lanka",
+      url: "https://food.seyone.dev",
+      logo: "https://food.seyone.dev/logo.png",
+      description:
+        "Open Sri Lankan culinary ingredient database, USDA nutrition reference, and live supermarket & open-market food price tracker created by Seyone Gunasingham.",
+      founder: {
+        "@type": "Person",
+        name: "Seyone Gunasingham",
+        url: "https://seyone.dev",
+      },
+      sameAs: [
+        "https://github.com/seyone22/ingredient-database-api",
+        "https://seyone.dev",
+      ],
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://food.seyone.dev/#website",
+      name: "FoodRepo",
+      url: "https://food.seyone.dev",
+      publisher: {
+        "@id": "https://food.seyone.dev/#organization",
+      },
+      inLanguage: "en",
+    },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -88,6 +123,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.variable} ${geistMono.variable}`}>
+        <script
+          type="application/ld+json"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: root structured entity JSON-LD
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(rootJsonLd) }}
+        />
         <AdminAuthProvider>{children}</AdminAuthProvider>
       </body>
     </html>

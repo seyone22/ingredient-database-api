@@ -1,8 +1,16 @@
-# FoodRepo
+# FoodRepo ([food.seyone.dev](https://food.seyone.dev))
 
-FoodRepo is an open culinary ingredient knowledge platform and supermarket retail price benchmarking application built with Next.js 15, React 19, TypeScript, and Tailwind CSS. It is powered by the FoodRepo NestJS API backend and PostgreSQL.
+**Live web app:** [https://food.seyone.dev](https://food.seyone.dev) · **Created by:** [Seyone Gunasingham](https://seyone.dev)
 
-FoodRepo connects more than 20,000 canonical ingredients with botanical taxonomy relationships, retail products across major Sri Lankan supermarket chains, nutritional data, recipe price calculation, and developer API tooling.
+FoodRepo ([food.seyone.dev](https://food.seyone.dev)) is a live Sri Lanka supermarket and open-market food price tracker, USDA nutrition database, and recipe cost calculator built by Seyone Gunasingham with Next.js 15, React 19, TypeScript, and Tailwind CSS. It is powered by the FoodRepo NestJS API backend and PostgreSQL.
+
+**Explore live Sri Lanka data on [food.seyone.dev](https://food.seyone.dev):**
+- [Sri Lanka Grocery & Vegetable Prices Today](https://food.seyone.dev/prices) (Keells, Cargills, Arpico, SPAR, Glomark)
+- [The True Cost of Protein in Sri Lanka (LKR per 100g)](https://food.seyone.dev/protein) (USDA FoodData Central × DCS & supermarkets)
+- [Sri Lanka Economic Centres, Fish Markets & Polas](https://food.seyone.dev/markets) (Dambulla DEC, Peliyagoda, Narahenpita, HARTI)
+- [Sri Lanka Recipe Cost Calculator](https://food.seyone.dev/recipe-pricing) & [Live MCP Server](https://food.seyone.dev/documentation/mcp)
+
+FoodRepo connects canonical culinary ingredients with botanical taxonomy relationships, live retail products across major Sri Lankan supermarket chains, official DCS/CBSL/HARTI open-market bulletins, USDA nutritional data, recipe price calculation, and developer API/MCP tooling.
 
 ## Key Capabilities
 
