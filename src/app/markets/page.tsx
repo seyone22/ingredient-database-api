@@ -14,6 +14,7 @@ import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import { buildDatasetJsonLd } from "@/lib/geo-summary";
 import SriLankaMarketHeatmap, {
   type DistrictHeatmapResponse,
 } from "./SriLankaMarketHeatmap";
@@ -187,11 +188,27 @@ export default async function MarketsDirectoryPage() {
 
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: "Sri Lanka Economic Centres, Fish Markets & Sunday Pola Directory",
-    description:
-      "Live wholesale and open-market retail price directory across Sri Lanka's Dedicated Economic Centres, fish markets, and Sunday polas.",
-    url: "https://food.seyone.dev/markets",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: "Sri Lanka Economic Centres, Fish Markets & Sunday Pola Directory",
+        description:
+          "Live wholesale and open-market retail price directory across Sri Lanka's Dedicated Economic Centres, fish markets, and Sunday polas.",
+        url: "https://food.seyone.dev/markets",
+      },
+      buildDatasetJsonLd({
+        name: "Sri Lanka Dedicated Economic Centres, Fish Markets & Sunday Pola Prices",
+        description:
+          "Daily wholesale and open-market retail produce, fish, and staple prices across Dambulla DEC, Peliyagoda Manning, Narahenpita, Meegoda, Negombo Fish Market, and regional HARTI/DCS markets.",
+        url: "https://food.seyone.dev/markets",
+        dateModified: new Date().toISOString(),
+        variableMeasured: [
+          "Wholesale produce prices (LKR/kg)",
+          "Open-market retail prices (LKR/kg)",
+          "District food price dispersion",
+        ],
+      }),
+    ],
   };
 
   const renderGroup = (

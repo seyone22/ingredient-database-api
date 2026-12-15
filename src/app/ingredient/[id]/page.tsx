@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import type { IngredientMarketPricesPayload } from "@/components/OpenMarketPricesCard";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import { buildIngredientGeoSummary } from "@/lib/geo-summary";
 import {
   getLocalNames,
   getPrimaryLocalName,
@@ -299,6 +300,15 @@ export default async function IngredientPage({
   const localNames = ingredient ? getLocalNames(rawName) : [];
   const pageUrl = `https://food.seyone.dev/ingredient/${canonicalSlug}`;
   const pricing = ingredient ? summarizePricing(products) : null;
+  const geoSummary = ingredient
+    ? buildIngredientGeoSummary({
+        displayName,
+        localNames,
+        ingredient,
+        products,
+        marketPrices,
+      })
+    : null;
 
   const jsonLd = ingredient
     ? {
@@ -356,6 +366,7 @@ export default async function IngredientPage({
                 },
               ]
             : []),
+          ...(geoSummary?.faqJsonLd ? [geoSummary.faqJsonLd] : []),
         ],
       }
     : null;
@@ -377,6 +388,7 @@ export default async function IngredientPage({
         initialResolvedFrom={resolvedFrom}
         initialMarketPrices={marketPrices}
         localNames={localNames}
+        geoSummary={geoSummary}
         initialErrorType={
           !ingredient
             ? isWakingUp

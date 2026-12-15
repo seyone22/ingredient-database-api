@@ -8,6 +8,7 @@ import NavBar from "@/components/navbar/NavBar";
 import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import { buildDatasetJsonLd } from "@/lib/geo-summary";
 import PricesTableClient, { type PriceTodayItem } from "./PricesTableClient";
 
 export const dynamic = "force-dynamic";
@@ -80,19 +81,23 @@ export default async function PricesTodayPage() {
           },
         ],
       },
-      {
-        "@type": "Dataset",
+      buildDatasetJsonLd({
         name: "Sri Lanka Supermarket Grocery Prices Today",
         description:
           "Daily retail price comparison of Sri Lankan household staples across Keells, Cargills, Arpico, SPAR, and Glomark.",
         url: "https://food.seyone.dev/prices",
         dateModified: updatedAt.toISOString(),
-        creator: {
-          "@type": "Person",
-          name: "Seyone Gunasingham",
-          url: "https://seyone.dev",
-        },
-      },
+        variableMeasured: [
+          "Normalized supermarket retail price per kg/L (LKR)",
+          "Cheapest Sri Lankan supermarket chain",
+          "Cross-store price spread percentage",
+        ],
+        keywords: [
+          "Sri Lanka grocery prices today",
+          "Keells vs Cargills prices",
+          "Sri Lanka vegetable prices",
+        ],
+      }),
     ],
   };
 

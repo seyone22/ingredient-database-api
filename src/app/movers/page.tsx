@@ -14,6 +14,7 @@ import NavBar from "@/components/navbar/NavBar";
 import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import { buildDatasetJsonLd } from "@/lib/geo-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -97,8 +98,47 @@ export default async function MoversPage() {
 
   const hasData = drops.length > 0 || spikes.length > 0 || spreads.length > 0;
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: "https://food.seyone.dev",
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Sri Lanka Price Movers",
+            item: "https://food.seyone.dev/movers",
+          },
+        ],
+      },
+      buildDatasetJsonLd({
+        name: "Sri Lanka Supermarket Price Movers This Week",
+        description:
+          "Biggest weekly grocery price drops, price spikes, and cross-supermarket price spreads across Keells, Cargills, Arpico, SPAR, and Glomark in Sri Lanka.",
+        url: "https://food.seyone.dev/movers",
+        dateModified: updatedAt.toISOString(),
+        variableMeasured: [
+          "Weekly grocery price percentage change",
+          "Cross-supermarket price spread percentage",
+        ],
+      }),
+    ],
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-background font-sans antialiased">
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: structured JSON-LD schema
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <NavBar />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-10 space-y-10">

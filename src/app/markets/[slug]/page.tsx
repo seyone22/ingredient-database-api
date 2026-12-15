@@ -6,6 +6,7 @@ import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import { buildDatasetJsonLd } from "@/lib/geo-summary";
 import { slugifyIngredient } from "@/lib/ingredient-seo";
 
 export const revalidate = 1800;
@@ -87,29 +88,75 @@ export default async function MarketDetailPage({
   }
 
   const { market, priceDate, items = [] } = res.data;
+  const updatedIso = priceDate
+    ? new Date(`${priceDate.slice(0, 10)}T00:00:00Z`).toISOString()
+    : new Date().toISOString();
+  const sampleItems = items
+    .slice(0, 4)
+    .filter((i) => i.ingredientName && i.priceAvg)
+    .map(
+      (i) =>
+        `${i.ingredientName} at Rs. ${Math.round(Number(i.priceAvg)).toLocaleString("en-US")}/${i.unit || "kg"}`,
+    )
+    .join(", ");
+  const marketDirectAnswer =
+    items.length > 0
+      ? `As of ${priceDate || "today"}, ${market.name}${market.district ? ` (${market.district} District)` : ""} reports ${items.length} wholesale and retail food prices in Sri Lanka${sampleItems ? `, including ${sampleItems}` : ""}.`
+      : `Live ingredient prices reported from ${market.name}, Sri Lanka.`;
 
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
+    "@graph": [
       {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: "https://food.seyone.dev",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: "https://food.seyone.dev",
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Sri Lanka Markets",
+            item: "https://food.seyone.dev/markets",
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: market.name,
+            item: `https://food.seyone.dev/markets/${market.slug}`,
+          },
+        ],
       },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Sri Lanka Markets",
-        item: "https://food.seyone.dev/markets",
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: market.name,
-        item: `https://food.seyone.dev/markets/${market.slug}`,
-      },
+      buildDatasetJsonLd({
+        name: `${market.name} Prices Today (${market.district || "Sri Lanka"})`,
+        description: marketDirectAnswer,
+        url: `https://food.seyone.dev/markets/${market.slug}`,
+        dateModified: updatedIso,
+        variableMeasured: [
+          "Wholesale and open-market retail food prices (LKR/kg)",
+          "Daily market min-max price ranges",
+        ],
+      }),
+      ...(items.length > 0
+        ? [
+            {
+              "@type": "FAQPage",
+              mainEntity: [
+                {
+                  "@type": "Question",
+                  name: `What are the latest food prices at ${market.name} today?`,
+                  acceptedAnswer: {
+                    "@type": "Answer",
+                    text: marketDirectAnswer,
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
     ],
   };
 
@@ -156,10 +203,17 @@ export default async function MarketDetailPage({
             {market.name} Prices Today
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">
-            Live ingredient prices reported from{" "}
-            <strong className="text-foreground">{market.name}</strong>. Click
-            any ingredient to compare against Sri Lankan supermarkets (Keells,
-            Cargills, Arpico, SPAR, Glomark) and 10-year historical averages.
+            {marketDirectAnswer} Click any ingredient below to compare against
+            Sri Lankan supermarkets (Keells, Cargills, Arpico, SPAR, Glomark)
+            and open-market history.{" "}
+            {priceDate && (
+              <time
+                dateTime={updatedIso}
+                className="text-xs font-mono whitespace-nowrap"
+              >
+                (Session: {priceDate})
+              </time>
+            )}
           </p>
         </header>
 

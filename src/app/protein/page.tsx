@@ -5,6 +5,7 @@ import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import { buildDatasetJsonLd } from "@/lib/geo-summary";
 import ProteinTableClient, {
   type ProteinIndexItem,
 } from "./ProteinTableClient";
@@ -85,19 +86,40 @@ export default async function ProteinPage() {
           },
         ],
       },
-      {
-        "@type": "Dataset",
+      buildDatasetJsonLd({
         name: "Sri Lanka Cost of Protein League Table (LKR per 100g Protein)",
         description:
           "Empirical ranking of whole-food protein sources in Sri Lanka by LKR per 100g of protein, joining USDA FoodData Central nutrition values with DCS Colombo retail and supermarket prices.",
         url: "https://food.seyone.dev/protein",
         dateModified: updatedAt.toISOString(),
-        creator: {
-          "@type": "Person",
-          name: "Seyone Gunasingham",
-          url: "https://seyone.dev",
-        },
-      },
+        variableMeasured: [
+          "LKR per 100g of protein",
+          "Protein grams per 100g (USDA FoodData Central)",
+          "DCS Colombo open-market vs supermarket retail price per kg (LKR)",
+        ],
+        keywords: [
+          "cheapest protein in Sri Lanka",
+          "LKR per 100g protein",
+          "Sri Lanka nutrition cost",
+        ],
+      }),
+      ...(cheapestOverall && cheapestAnimal
+        ? [
+            {
+              "@type": "FAQPage",
+              mainEntity: [
+                {
+                  "@type": "Question",
+                  name: "What is the cheapest source of protein in Sri Lanka?",
+                  acceptedAnswer: {
+                    "@type": "Answer",
+                    text: `Based on live FoodRepo data joining USDA nutrition values with Sri Lankan retail prices, ${cheapestOverall.name} is the cheapest overall protein source at Rs. ${Math.round(cheapestOverall.lkrPer100gProtein).toLocaleString("en-US")} per 100g of protein, while ${cheapestAnimal.name} is the cheapest animal protein at Rs. ${Math.round(cheapestAnimal.lkrPer100gProtein).toLocaleString("en-US")} per 100g of protein.`,
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
     ],
   };
 

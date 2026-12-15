@@ -8,6 +8,7 @@ import NavBar from "@/components/navbar/NavBar";
 import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
+import { buildDatasetJsonLd } from "@/lib/geo-summary";
 import { getLocalNames } from "@/lib/ingredient-seo";
 
 export const revalidate = 1800;
@@ -128,28 +129,70 @@ export default async function StoreHubPage({
     ? new Date(res.data.updatedAt)
     : new Date();
 
+  const updatedLabel = updatedAt.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+  const directAnswer =
+    summary && items.length > 0
+      ? `As of ${updatedLabel}, FoodRepo tracks ${summary.ingredientCount} normalized grocery ingredients at ${info.fullName} in Sri Lanka. ${info.name} offers the lowest price on ${summary.cheapestWinsCount} of ${summary.ingredientCount} tracked items across Keells, Cargills, Arpico, SPAR, and Glomark.`
+      : info.description;
+
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
+    "@graph": [
       {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: "https://food.seyone.dev",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: "https://food.seyone.dev",
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Sri Lanka Prices Today",
+            item: "https://food.seyone.dev/prices",
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: `${info.fullName} Prices`,
+            item: `https://food.seyone.dev/stores/${slug}`,
+          },
+        ],
       },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Sri Lanka Prices Today",
-        item: "https://food.seyone.dev/prices",
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: `${info.fullName} Prices`,
-        item: `https://food.seyone.dev/stores/${slug}`,
-      },
+      buildDatasetJsonLd({
+        name: `${info.fullName} Grocery Prices Today in Sri Lanka`,
+        description: directAnswer,
+        url: `https://food.seyone.dev/stores/${slug}`,
+        dateModified: updatedAt.toISOString(),
+        variableMeasured: [
+          "Retail price per kg/L (LKR)",
+          "Cheapest supermarket comparison",
+          "Spread vs 5-chain Sri Lankan median",
+        ],
+      }),
+      ...(summary && items.length > 0
+        ? [
+            {
+              "@type": "FAQPage",
+              mainEntity: [
+                {
+                  "@type": "Question",
+                  name: `How do ${info.fullName} prices compare to other Sri Lankan supermarkets today?`,
+                  acceptedAnswer: {
+                    "@type": "Answer",
+                    text: directAnswer,
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
     ],
   };
 
@@ -188,7 +231,13 @@ export default async function StoreHubPage({
             <span>{info.fullName} Prices Today in Sri Lanka</span>
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">
-            {info.description}
+            {directAnswer}{" "}
+            <time
+              dateTime={updatedAt.toISOString()}
+              className="text-xs font-mono whitespace-nowrap"
+            >
+              ({updatedLabel})
+            </time>
           </p>
 
           <div className="flex flex-wrap gap-2 pt-2">

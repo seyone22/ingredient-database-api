@@ -37,6 +37,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { sanitizeCulinaryHtml } from "@/lib/sanitize";
+import type { IngredientGeoSummary } from "@/lib/geo-summary";
 import type { RelationItem } from "@/types/types";
 import { getKitchenConversions } from "@/utils/calculators";
 
@@ -53,6 +54,7 @@ export interface IngredientPageClientProps {
   } | null;
   initialMarketPrices?: IngredientMarketPricesPayload | null;
   localNames?: string[];
+  geoSummary?: IngredientGeoSummary | null;
   initialErrorType?: "not_found" | "service_unavailable" | null;
 }
 
@@ -64,6 +66,7 @@ export default function IngredientPageClient({
   initialResolvedFrom,
   initialMarketPrices = null,
   localNames = [],
+  geoSummary = null,
   initialErrorType = null,
 }: IngredientPageClientProps) {
   const router = useRouter();
@@ -481,6 +484,65 @@ export default function IngredientPageClient({
                             : []),
                         ].join(", ")}
                       </p>
+                    )}
+                    {geoSummary && (
+                      <div className="pt-2 space-y-3">
+                        <p className="text-sm md:text-base text-foreground/90 leading-relaxed max-w-4xl">
+                          {geoSummary.summaryText}{" "}
+                          <time
+                            dateTime={geoSummary.updatedIso}
+                            className="text-xs font-mono text-muted-foreground whitespace-nowrap"
+                          >
+                            (Updated {geoSummary.updatedLabel})
+                          </time>
+                        </p>
+                        {geoSummary.storeComparison.length >= 2 && (
+                          <div className="rounded-xl border border-border bg-card overflow-x-auto max-w-3xl">
+                            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                              <caption className="sr-only">
+                                {ingredient.name} price comparison across Sri Lankan supermarkets and open markets
+                              </caption>
+                              <thead>
+                                <tr className="border-b border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+                                  <th className="py-2 px-3 font-semibold">Channel / Store</th>
+                                  <th className="py-2 px-3 font-semibold text-right">Listings</th>
+                                  <th className="py-2 px-3 font-semibold text-right">Lowest</th>
+                                  <th className="py-2 px-3 font-semibold text-right">Median / Avg</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border/60">
+                                {geoSummary.storeComparison.map((row) => (
+                                  <tr key={row.channel}>
+                                    <td className="py-2 px-3 font-medium text-foreground">
+                                      {row.storeSlug ? (
+                                        <Link
+                                          href={`/stores/${row.storeSlug}`}
+                                          className="hover:text-primary transition-colors"
+                                        >
+                                          {row.channel}
+                                        </Link>
+                                      ) : (
+                                        row.channel
+                                      )}
+                                    </td>
+                                    <td className="py-2 px-3 text-right font-mono text-muted-foreground">
+                                      {row.skuCount}
+                                    </td>
+                                    <td className="py-2 px-3 text-right font-mono text-foreground">
+                                      Rs. {Math.round(row.minPrice).toLocaleString("en-US")}
+                                      {row.unitLabel}
+                                    </td>
+                                    <td className="py-2 px-3 text-right font-mono font-semibold text-foreground">
+                                      Rs. {Math.round(row.medianPrice).toLocaleString("en-US")}
+                                      {row.unitLabel}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
 
