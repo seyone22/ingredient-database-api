@@ -11,9 +11,12 @@ export const metadata: Metadata = {
   title:
     "Sri Lankan Recipe Costs in LKR — Live Supermarket Cost Breakdowns",
   description:
-    "Explore live Sri Lankan supermarket cost breakdowns for 20 popular recipes — Chicken Curry, Dhal Curry, Pol Sambol, Kottu, Watalappan, Key Lime Pie, and Chocolate Cake — priced daily across Keells, Cargills, SPAR, Arpico, and Glomark.",
+    "Explore live Sri Lankan supermarket cost breakdowns for 25 popular recipes — Christmas Cake, Love Cake, Milk Toffee, Chocolate Biscuit Pudding, Roast Chicken, Chicken Curry, Dhal Curry, Kottu, and Watalappan — priced daily across Keells, Cargills, SPAR, Arpico, and Glomark.",
   keywords: [
     "Sri Lankan recipe cost",
+    "Sri Lankan Christmas cake cost",
+    "Sri Lankan love cake ingredient cost",
+    "milk toffee cost Sri Lanka",
     "chicken curry cost Sri Lanka",
     "dhal curry cost Sri Lanka",
     "kottu cost to make Sri Lanka",
