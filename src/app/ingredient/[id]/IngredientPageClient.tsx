@@ -26,6 +26,7 @@ import OpenMarketPricesCard, {
   type IngredientMarketPricesPayload,
 } from "@/components/OpenMarketPricesCard";
 import RetailProductsPricing from "@/components/RetailProductsPricing";
+import StoreLogo from "@/components/StoreLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -36,8 +37,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { sanitizeCulinaryHtml } from "@/lib/sanitize";
 import type { IngredientGeoSummary } from "@/lib/geo-summary";
+import { sanitizeCulinaryHtml } from "@/lib/sanitize";
 import type { RelationItem } from "@/types/types";
 import { getKitchenConversions } from "@/utils/calculators";
 
@@ -486,61 +487,24 @@ export default function IngredientPageClient({
                       </p>
                     )}
                     {geoSummary && (
-                      <div className="pt-2 space-y-3">
-                        <p className="text-sm md:text-base text-foreground/90 leading-relaxed max-w-4xl">
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-primary/15 bg-primary/[0.035] px-4 py-2.5 text-sm">
+                        <p className="text-foreground/90 leading-snug">
                           {geoSummary.summaryText}{" "}
                           <time
                             dateTime={geoSummary.updatedIso}
                             className="text-xs font-mono text-muted-foreground whitespace-nowrap"
                           >
-                            (Updated {geoSummary.updatedLabel})
+                            · Updated {geoSummary.updatedLabel}
                           </time>
                         </p>
                         {geoSummary.storeComparison.length >= 2 && (
-                          <div className="rounded-xl border border-border bg-card overflow-x-auto max-w-3xl">
-                            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                              <caption className="sr-only">
-                                {ingredient.name} price comparison across Sri Lankan supermarkets and open markets
-                              </caption>
-                              <thead>
-                                <tr className="border-b border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
-                                  <th className="py-2 px-3 font-semibold">Channel / Store</th>
-                                  <th className="py-2 px-3 font-semibold text-right">Listings</th>
-                                  <th className="py-2 px-3 font-semibold text-right">Lowest</th>
-                                  <th className="py-2 px-3 font-semibold text-right">Median / Avg</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-border/60">
-                                {geoSummary.storeComparison.map((row) => (
-                                  <tr key={row.channel}>
-                                    <td className="py-2 px-3 font-medium text-foreground">
-                                      {row.storeSlug ? (
-                                        <Link
-                                          href={`/stores/${row.storeSlug}`}
-                                          className="hover:text-primary transition-colors"
-                                        >
-                                          {row.channel}
-                                        </Link>
-                                      ) : (
-                                        row.channel
-                                      )}
-                                    </td>
-                                    <td className="py-2 px-3 text-right font-mono text-muted-foreground">
-                                      {row.skuCount}
-                                    </td>
-                                    <td className="py-2 px-3 text-right font-mono text-foreground">
-                                      Rs. {Math.round(row.minPrice).toLocaleString("en-US")}
-                                      {row.unitLabel}
-                                    </td>
-                                    <td className="py-2 px-3 text-right font-mono font-semibold text-foreground">
-                                      Rs. {Math.round(row.medianPrice).toLocaleString("en-US")}
-                                      {row.unitLabel}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
+                          <a
+                            href="#store-price-comparison"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline whitespace-nowrap shrink-0"
+                          >
+                            Compare {geoSummary.storeComparison.length} channels
+                            ↓
+                          </a>
                         )}
                       </div>
                     )}
@@ -880,6 +844,97 @@ export default function IngredientPageClient({
                 <Separator className="bg-border/50" />
 
                 <OpenMarketPricesCard marketPrices={initialMarketPrices} />
+
+                {geoSummary && geoSummary.storeComparison.length >= 2 && (
+                  <section
+                    id="store-price-comparison"
+                    className="scroll-mt-24 space-y-3"
+                  >
+                    <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                      <h2 className="text-lg font-bold tracking-tight text-foreground">
+                        Price by Store &amp; Channel
+                      </h2>
+                      <time
+                        dateTime={geoSummary.updatedIso}
+                        className="text-xs font-mono text-muted-foreground"
+                      >
+                        Updated {geoSummary.updatedLabel}
+                      </time>
+                    </div>
+                    <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+                      <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                        <caption className="sr-only">
+                          {ingredient.name} price comparison across Sri Lankan
+                          supermarkets and open markets
+                        </caption>
+                        <thead>
+                          <tr className="border-b border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+                            <th className="py-2.5 px-4 font-semibold">
+                              Channel / Store
+                            </th>
+                            <th className="py-2.5 px-4 font-semibold text-right">
+                              Listings
+                            </th>
+                            <th className="py-2.5 px-4 font-semibold text-right">
+                              Lowest
+                            </th>
+                            <th className="py-2.5 px-4 font-semibold text-right">
+                              Median / Avg
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/60">
+                          {geoSummary.storeComparison.map((row, idx) => (
+                            <tr
+                              key={row.channel}
+                              className="hover:bg-muted/20 transition-colors"
+                            >
+                              <td className="py-2.5 px-4 font-medium text-foreground">
+                                {row.storeSlug ? (
+                                  <Link
+                                    href={`/stores/${row.storeSlug}`}
+                                    className="inline-flex items-center gap-2 hover:text-primary transition-colors"
+                                  >
+                                    <StoreLogo
+                                      store={row.storeSlug}
+                                      size="xs"
+                                    />
+                                    <span>{row.channel}</span>
+                                  </Link>
+                                ) : (
+                                  <span>{row.channel}</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-4 text-right font-mono text-muted-foreground">
+                                {row.skuCount}
+                              </td>
+                              <td className="py-2.5 px-4 text-right font-mono text-foreground">
+                                Rs.{" "}
+                                {Math.round(row.minPrice).toLocaleString(
+                                  "en-US",
+                                )}
+                                {row.unitLabel}
+                              </td>
+                              <td
+                                className={`py-2.5 px-4 text-right font-mono font-semibold ${
+                                  idx === 0
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-foreground"
+                                }`}
+                              >
+                                Rs.{" "}
+                                {Math.round(row.medianPrice).toLocaleString(
+                                  "en-US",
+                                )}
+                                {row.unitLabel}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
 
                 <RetailProductsPricing
                   ingredientId={id}
