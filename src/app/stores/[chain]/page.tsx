@@ -97,11 +97,11 @@ export async function generateMetadata({
   if (!info) return { title: "Store Not Found" };
 
   return {
-    title: `${info.fullName} Prices Today in Sri Lanka (vs. Other Supermarkets)`,
+    title: `${info.fullName} Price List Today in Sri Lanka (Live Prices)`,
     description: info.description,
     alternates: { canonical: `/stores/${chain.toLowerCase()}` },
     openGraph: {
-      title: `${info.fullName} Grocery Prices Today | FoodRepo`,
+      title: `${info.fullName} Price List Today in Sri Lanka | FoodRepo`,
       description: info.description,
       url: `/stores/${chain.toLowerCase()}`,
     },
@@ -228,7 +228,7 @@ export default async function StoreHubPage({
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground flex items-center gap-3 flex-wrap">
             <StoreLogo store={slug} size="lg" />
-            <span>{info.fullName} Prices Today in Sri Lanka</span>
+            <span>{info.fullName} Price List Today in Sri Lanka</span>
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">
             {directAnswer}{" "}
