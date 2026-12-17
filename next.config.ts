@@ -21,6 +21,11 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=()",
   },
+  {
+    key: "Link",
+    value:
+      '</.well-known/api-catalog>; rel="api-catalog", </documentation>; rel="service-doc", </docs/api/openapi.yaml>; rel="service-desc", </llms.txt>; rel="describedby"',
+  },
 ];
 
 const nextConfig: NextConfig = {

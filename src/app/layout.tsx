@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import { AdminAuthProvider } from "@/components/AdminAuthProvider";
+import { WebMcpProvider } from "@/components/WebMcpProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -128,7 +129,10 @@ export default function RootLayout({
           // biome-ignore lint/security/noDangerouslySetInnerHtml: root structured entity JSON-LD
           dangerouslySetInnerHTML={{ __html: JSON.stringify(rootJsonLd) }}
         />
-        <AdminAuthProvider>{children}</AdminAuthProvider>
+        <AdminAuthProvider>
+          <WebMcpProvider />
+          {children}
+        </AdminAuthProvider>
       </body>
     </html>
   );
