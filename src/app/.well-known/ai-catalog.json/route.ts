@@ -10,7 +10,7 @@ const AI_CATALOG = {
   },
   entries: [
     {
-      id: "urn:air:food.seyone.dev:mcp:server",
+      identifier: "urn:air:food.seyone.dev:mcp:server",
       displayName: "FoodRepo MCP Server",
       description:
         "Streamable HTTP Model Context Protocol server exposing canonical ingredient search, USDA nutrition, live Sri Lankan supermarket prices, and DCS/HARTI open-market bulletins.",
@@ -24,7 +24,7 @@ const AI_CATALOG = {
       ],
     },
     {
-      id: "urn:air:food.seyone.dev:api:openapi",
+      identifier: "urn:air:food.seyone.dev:api:openapi",
       displayName: "FoodRepo REST API (OpenAPI 3.0)",
       description:
         "OpenAPI specification for querying Sri Lankan supermarket SKUs, canonical ingredients, recipe costing, and market price histories.",
@@ -37,7 +37,7 @@ const AI_CATALOG = {
       ],
     },
     {
-      id: "urn:air:food.seyone.dev:dataset:protein-index",
+      identifier: "urn:air:food.seyone.dev:dataset:protein-index",
       displayName: "Sri Lanka Cost of Protein League Table",
       description:
         "Live ranking of everyday Sri Lankan whole-food protein sources by LKR per 100g of protein combining USDA FoodData Central with DCS Colombo retail and supermarket medians.",
@@ -50,7 +50,7 @@ const AI_CATALOG = {
       ],
     },
     {
-      id: "urn:air:food.seyone.dev:dataset:prices-today",
+      identifier: "urn:air:food.seyone.dev:dataset:prices-today",
       displayName: "Sri Lanka Supermarket Prices Today",
       description:
         "Normalized daily LKR/kg and LKR/L price comparison across Keells, Cargills, Arpico, SPAR, and Glomark.",
