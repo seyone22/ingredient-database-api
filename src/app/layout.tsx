@@ -79,6 +79,13 @@ export const metadata: Metadata = {
     follow: true,
     nocache: false,
   },
+  other: {
+    "agent:endpoint": "https://food.seyone.dev/.well-known/search?q={query}",
+    "agent:method": "GET",
+    "agent:instructions":
+      "Query live Sri Lankan supermarket and open-market food prices, USDA nutrition, and cost-of-protein data by passing an ingredient name to q.",
+    "agent:documentation": "https://food.seyone.dev/documentation/mcp",
+  },
 };
 
 const rootJsonLd = {

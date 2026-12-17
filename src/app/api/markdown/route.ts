@@ -96,7 +96,15 @@ export async function GET(request: NextRequest) {
   }
 
   // Homepage and general pages: clean agent-ready Markdown overview
-  const md = `# FoodRepo — Sri Lanka Supermarket Prices, Open Markets & Ingredient Database
+  const md = `---
+agent:
+  endpoint: https://food.seyone.dev/.well-known/search?q={query}
+  method: GET
+  instructions: Query Sri Lankan supermarket and open-market food prices, USDA nutrition, and ingredient data.
+  documentation: https://food.seyone.dev/documentation/mcp
+---
+
+# FoodRepo — Sri Lanka Supermarket Prices, Open Markets & Ingredient Database
 
 URL: https://food.seyone.dev${path === "/" ? "" : path}
 
