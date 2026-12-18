@@ -28,6 +28,21 @@ const securityHeaders = [
   },
 ];
 
+const publicEdgeCacheHeaders = [
+  {
+    key: "CDN-Cache-Control",
+    value: "public, s-maxage=900, stale-while-revalidate=3600",
+  },
+  {
+    key: "Cloudflare-CDN-Cache-Control",
+    value: "public, s-maxage=900, stale-while-revalidate=3600",
+  },
+  {
+    key: "Vary",
+    value: "Accept",
+  },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async redirects() {
@@ -45,6 +60,25 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      ...[
+        "/",
+        "/prices",
+        "/prices/:path*",
+        "/protein",
+        "/movers",
+        "/markets",
+        "/markets/:path*",
+        "/stores/:path*",
+        "/recipes",
+        "/recipes/:path*",
+        "/ingredient/:path*",
+        "/about",
+        "/documentation",
+        "/documentation/:path*",
+      ].map((source) => ({
+        source,
+        headers: publicEdgeCacheHeaders,
+      })),
     ];
   },
 };
