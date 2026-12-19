@@ -177,7 +177,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const { ingredient, products } = await getIngredientBundle(id);
+  const { ingredient, products, marketPrices } = await getIngredientBundle(id);
 
   if (!ingredient) {
     return {
@@ -195,6 +195,7 @@ export async function generateMetadata({
     ? `${displayName} (${primaryLocal})`
     : displayName;
   const pricing = summarizePricing(products);
+  const openMarketCount = marketPrices?.summary?.marketCount ?? 0;
   const canonicalUrl = `/ingredient/${slug}`;
 
   let title: string;
@@ -202,16 +203,34 @@ export async function generateMetadata({
 
   if (pricing) {
     const minStr = Math.round(pricing.minPrice).toLocaleString("en-US");
-    const maxStr = Math.round(pricing.maxPrice).toLocaleString("en-US");
-    const priceRange =
-      minStr === maxStr ? `Rs. ${minStr}` : `Rs. ${minStr}–${maxStr}`;
+    const storeCount = pricing.stores.length;
     const storesText =
-      pricing.stores.length > 0
-        ? pricing.stores.join(", ")
-        : "Sri Lankan supermarkets";
+      storeCount > 0 ? pricing.stores.join(", ") : "Sri Lankan supermarkets";
 
-    title = `${nameWithLocal} Price in Sri Lanka (${priceRange}) & Nutrition`;
-    description = `Compare ${nameWithLocal} prices across ${storesText} in Sri Lanka (${pricing.count} ${pricing.count === 1 ? "product" : "products"} from Rs. ${minStr}), plus USDA nutrition facts, culinary density, and substitutes.`;
+    let compareHook: string;
+    if (storeCount >= 2 && openMarketCount > 0) {
+      compareHook = `Compare ${storeCount} Stores & Open Markets`;
+    } else if (storeCount >= 2) {
+      compareHook = `Compare ${storeCount} Stores`;
+    } else if (openMarketCount > 0) {
+      compareHook = "Supermarkets & Open Markets";
+    } else {
+      compareHook = "Live Store Prices";
+    }
+
+    title = `${nameWithLocal} Price in Sri Lanka Today — From Rs. ${minStr} (${compareHook})`;
+    description = `Check which Sri Lankan supermarket is cheapest for ${nameWithLocal} today. Compare ${pricing.count} live ${pricing.count === 1 ? "listing" : "listings"} across ${storesText}${openMarketCount > 0 ? ` and ${openMarketCount} open markets` : ""} starting from Rs. ${minStr}, updated daily.`;
+  } else if (openMarketCount > 0) {
+    const marketMin =
+      marketPrices?.summary?.retailMin ??
+      marketPrices?.summary?.polaMin ??
+      marketPrices?.summary?.wholesaleMin;
+    const fromPart =
+      typeof marketMin === "number" && Number.isFinite(marketMin)
+        ? `From Rs. ${Math.round(marketMin).toLocaleString("en-US")} `
+        : "";
+    title = `${nameWithLocal} Price in Sri Lanka Today — ${fromPart}(${openMarketCount} Open Markets)`;
+    description = `Track live ${nameWithLocal} open-market wholesale and retail prices across ${openMarketCount} Sri Lankan markets (DCS, CBSL & HARTI), plus USDA nutrition and substitutes.`;
   } else {
     title = `${nameWithLocal} — Nutrition, Culinary Density & Substitutes`;
     const plainComment = ingredient.comment
