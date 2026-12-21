@@ -20,6 +20,10 @@ const LLMS_TXT = `# FoodRepo (food.seyone.dev)
 - [Arpico Supercentre Prices Today](https://food.seyone.dev/stores/arpico)
 - [SPAR Supermarket Prices Today](https://food.seyone.dev/stores/spar)
 - [Glomark Prices Today](https://food.seyone.dev/stores/glomark)
+- [Lassana.com Supermarket Prices Today](https://food.seyone.dev/stores/lassana)
+- [OnlineKade Prices Today](https://food.seyone.dev/stores/onlinekade)
+- [Luxe Colombo Prices Today](https://food.seyone.dev/stores/luxe-colombo)
+- [Fresh Harvest Prices Today](https://food.seyone.dev/stores/fresh-harvest)
 
 ## Ingredient & Market URL Patterns
 

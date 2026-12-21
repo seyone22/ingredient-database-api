@@ -126,6 +126,10 @@ FoodRepo is an open Sri Lankan culinary ingredient knowledge platform, USDA Food
 - [Arpico Supercentre Price List Today](https://food.seyone.dev/stores/arpico)
 - [SPAR Supermarket Price List Today](https://food.seyone.dev/stores/spar)
 - [Glomark Price List Today](https://food.seyone.dev/stores/glomark)
+- [Lassana.com Supermarket Price List Today](https://food.seyone.dev/stores/lassana)
+- [OnlineKade Price List Today](https://food.seyone.dev/stores/onlinekade)
+- [Luxe Colombo Price List Today](https://food.seyone.dev/stores/luxe-colombo)
+- [Fresh Harvest Price List Today](https://food.seyone.dev/stores/fresh-harvest)
 
 ## Agent & Developer Discovery
 

@@ -12,6 +12,12 @@ const STORE_LOGOS: Record<
     wide: true,
   },
   glomark: { src: "/logos/glomark.png", alt: "Glomark" },
+  lassana: { src: "/logos/lassana.png", alt: "Lassana.com" },
+  onlinekade: { src: "/logos/onlinekade.png", alt: "OnlineKade" },
+  "luxe colombo": { src: "/logos/luxe-colombo.png", alt: "Luxe Colombo", wide: true },
+  "luxe-colombo": { src: "/logos/luxe-colombo.png", alt: "Luxe Colombo", wide: true },
+  "fresh harvest": { src: "/logos/fresh-harvest.png", alt: "Fresh Harvest" },
+  "fresh-harvest": { src: "/logos/fresh-harvest.png", alt: "Fresh Harvest" },
 };
 
 interface StoreLogoProps {

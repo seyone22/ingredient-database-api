@@ -49,7 +49,31 @@ export const STORE_CHAINS: Record<
     name: "Glomark",
     fullName: "Glomark",
     description:
-      "Compare live Glomark Sri Lanka grocery and ingredient prices per kg/L against Keells, Cargills, Arpico, and SPAR.",
+      "Compare live Glomark Sri Lanka grocery and ingredient prices per kg/L against Keells, Cargills, Arpico, SPAR, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest.",
+  },
+  lassana: {
+    name: "Lassana",
+    fullName: "Lassana.com Supermarket",
+    description:
+      "Compare live Lassana.com Supermarket grocery, fresh produce, dairy, and pantry prices per kg/L in Sri Lanka against Keells, Cargills, Arpico, SPAR, Glomark, and OnlineKade.",
+  },
+  onlinekade: {
+    name: "OnlineKade",
+    fullName: "OnlineKade",
+    description:
+      "Compare live OnlineKade.lk grocery, pantry, frozen, dairy, and beverage prices per kg/L in Sri Lanka against Keells, Cargills, Arpico, SPAR, Glomark, and Lassana.",
+  },
+  "luxe-colombo": {
+    name: "Luxe Colombo",
+    fullName: "Luxe Colombo",
+    description:
+      "Compare live Luxe Colombo specialty and imported grocery prices per kg/L in Sri Lanka against local supermarkets and specialty retailers.",
+  },
+  "fresh-harvest": {
+    name: "Fresh Harvest",
+    fullName: "Fresh Harvest",
+    description:
+      "Compare live Fresh Harvest direct seafood, imported meat, and specialty cheese prices per kg in Sri Lanka against Keells, Cargills, SPAR, Glomark, and Luxe Colombo.",
   },
 };
 
@@ -134,9 +158,14 @@ export default async function StoreHubPage({
     day: "numeric",
     year: "numeric",
   });
+  const allStoreNames = Object.values(STORE_CHAINS).map((s) => s.name);
+  const storeListLabel =
+    allStoreNames.length > 1
+      ? `${allStoreNames.slice(0, -1).join(", ")}, and ${allStoreNames[allStoreNames.length - 1]}`
+      : allStoreNames[0] ?? "";
   const directAnswer =
     summary && items.length > 0
-      ? `As of ${updatedLabel}, FoodRepo tracks ${summary.ingredientCount} normalized grocery ingredients at ${info.fullName} in Sri Lanka. ${info.name} offers the lowest price on ${summary.cheapestWinsCount} of ${summary.ingredientCount} tracked items across Keells, Cargills, Arpico, SPAR, and Glomark.`
+      ? `As of ${updatedLabel}, FoodRepo tracks ${summary.ingredientCount} normalized grocery ingredients at ${info.fullName} in Sri Lanka. ${info.name} offers the lowest price on ${summary.cheapestWinsCount} of ${summary.ingredientCount} tracked items across ${storeListLabel}.`
       : info.description;
 
   const jsonLd = {

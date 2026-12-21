@@ -67,6 +67,7 @@ export async function fetchFromBackendApi<T = unknown>(
         signal: controller.signal,
         headers: {
           Accept: "application/json",
+          "x-foodrepo-frontend": "1",
           ...(fetchInit.headers || {}),
         },
       });

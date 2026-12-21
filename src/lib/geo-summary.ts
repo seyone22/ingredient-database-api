@@ -23,6 +23,12 @@ const STORE_SLUGS: Record<string, string> = {
   arpico: "arpico",
   spar: "spar",
   glomark: "glomark",
+  lassana: "lassana",
+  onlinekade: "onlinekade",
+  "luxe colombo": "luxe-colombo",
+  "luxe-colombo": "luxe-colombo",
+  "fresh harvest": "fresh-harvest",
+  "fresh-harvest": "fresh-harvest",
 };
 
 function formatLkr(value: number): string {
