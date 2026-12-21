@@ -95,6 +95,36 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  if (path.startsWith("/stores/")) {
+    const chain = decodeURIComponent(path.replace("/stores/", "")).trim().toLowerCase();
+    const res = await fetchFromBackendApi<{
+      store?: string;
+      updatedAt?: string;
+      items?: any[];
+    }>(`/ingredients/by-store/${encodeURIComponent(chain)}`, {
+      timeoutMs: 10000,
+      retries: 0,
+      next: { revalidate: 1800 },
+    });
+    const items = res.ok && Array.isArray(res.data?.items) ? res.data.items : [];
+    if (items.length > 0) {
+      const storeName = res.data?.store || chain;
+      const rows = items
+        .slice(0, 40)
+        .map(
+          (i: any) =>
+            `| ${i.name} | ${i.storeProductName || i.name} | Rs. ${Math.round(i.storePrice).toLocaleString("en-US")}/${i.unit || "kg"} | Rs. ${Math.round(i.marketMinPrice).toLocaleString("en-US")}/${i.unit || "kg"} (${i.cheapestStore}) |`,
+        )
+        .join("\n");
+      return markdownResponse(
+        `# ${storeName} Price List Today in Sri Lanka\n\n` +
+          `Source: FoodRepo (https://food.seyone.dev/stores/${chain}) · Updated: ${res.data?.updatedAt || new Date().toISOString()}\n\n` +
+          `| Ingredient | ${storeName} Product | ${storeName} Price | Cheapest Across 9 Stores |\n` +
+          `|---|---|---:|---|\n${rows}\n`,
+      );
+    }
+  }
+
   // Homepage and general pages: clean agent-ready Markdown overview
   const md = `---
 agent:
@@ -108,7 +138,7 @@ agent:
 
 URL: https://food.seyone.dev${path === "/" ? "" : path}
 
-FoodRepo is an open Sri Lankan culinary ingredient knowledge platform, USDA FoodData Central nutrition reference, and live retail/wholesale food price tracker covering Keells, Cargills, Arpico, SPAR, Glomark, DCS Colombo Weekly Retail, CBSL Daily Price Reports, and HARTI Dedicated Economic Centres.
+FoodRepo is an open Sri Lankan culinary ingredient knowledge platform, USDA FoodData Central nutrition reference, and live retail/wholesale food price tracker covering 9 Sri Lankan supermarkets & online grocers (Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, Fresh Harvest), DCS Colombo Weekly Retail, CBSL Daily Price Reports, and HARTI Dedicated Economic Centres.
 
 ## Live Data Pages
 
@@ -118,6 +148,18 @@ FoodRepo is an open Sri Lankan culinary ingredient knowledge platform, USDA Food
 - **Economic Centres, Fish Markets & Sunday Polas:** https://food.seyone.dev/markets
 - **Pre-Priced Sri Lankan Recipes:** https://food.seyone.dev/recipes
 - **Recipe Cost Calculator:** https://food.seyone.dev/recipe-pricing
+
+## Supermarket & Online Grocer Price Lists (9 Stores)
+
+- **Keells Super:** https://food.seyone.dev/stores/keells
+- **Cargills Food City:** https://food.seyone.dev/stores/cargills
+- **Arpico Supercentre:** https://food.seyone.dev/stores/arpico
+- **SPAR Sri Lanka:** https://food.seyone.dev/stores/spar
+- **Glomark:** https://food.seyone.dev/stores/glomark
+- **Lassana.com Supermarket:** https://food.seyone.dev/stores/lassana
+- **OnlineKade:** https://food.seyone.dev/stores/onlinekade
+- **Luxe Colombo:** https://food.seyone.dev/stores/luxe-colombo
+- **Fresh Harvest:** https://food.seyone.dev/stores/fresh-harvest
 
 ## Supermarket Store Hubs
 

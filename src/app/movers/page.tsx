@@ -22,19 +22,21 @@ export const metadata: Metadata = {
   title:
     "Sri Lanka Supermarket Price Drops, Spikes & Biggest Store Gaps This Week",
   description:
-    "Track the biggest weekly grocery price drops, spikes, and cross-supermarket price gaps across Keells, Cargills, Arpico, SPAR, and Glomark in Sri Lanka.",
+    "Track the biggest weekly grocery price drops, spikes, and cross-supermarket price gaps across Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest in Sri Lanka.",
   keywords: [
     "Sri Lanka supermarket price drops",
     "cheapest supermarket Sri Lanka",
     "Keells vs Cargills price difference",
     "SPAR Sri Lanka deals",
+    "Lassana supermarket prices",
+    "OnlineKade deals Sri Lanka",
     "Sri Lanka food inflation tracker",
   ],
   alternates: { canonical: "/movers" },
   openGraph: {
     title: "Sri Lanka Supermarket Price Movers This Week | FoodRepo",
     description:
-      "Biggest weekly grocery price drops, spikes, and store-to-store spreads across Sri Lanka's 5 major supermarket chains.",
+      "Biggest weekly grocery price drops, spikes, and store-to-store spreads across 9 Sri Lankan supermarkets and online grocers.",
     url: "/movers",
   },
 };

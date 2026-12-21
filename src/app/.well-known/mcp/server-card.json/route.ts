@@ -8,7 +8,7 @@ const MCP_SERVER_CARD = {
     title: "FoodRepo — Sri Lanka Supermarket & Open-Market Food Intelligence",
     version: "1.0.0",
     description:
-      "Query canonical culinary ingredients, USDA FoodData Central nutrition profiles, live Sri Lankan supermarket prices (Keells, Cargills, Arpico, SPAR, Glomark), and official DCS/CBSL/HARTI economic centre prices.",
+      "Query canonical culinary ingredients, USDA FoodData Central nutrition profiles, live Sri Lankan supermarket & online grocery prices (Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, Fresh Harvest), and official DCS/CBSL/HARTI economic centre prices.",
     websiteUrl: "https://food.seyone.dev",
   },
   transport: {

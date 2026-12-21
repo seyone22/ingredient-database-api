@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s | FoodRepo",
   },
   description:
-    "Compare live Sri Lankan supermarket prices across Keells, Cargills, Arpico, SPAR, and Glomark, explore USDA nutrition facts, and calculate recipe costs.",
+    "Compare live Sri Lankan supermarket and online grocery prices across Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest, explore USDA nutrition facts, and calculate recipe costs.",
   keywords: [
     "Sri Lanka supermarket prices",
     "Keells prices",
@@ -33,6 +33,10 @@ export const metadata: Metadata = {
     "Arpico prices",
     "SPAR Sri Lanka prices",
     "Glomark prices",
+    "Lassana supermarket prices",
+    "OnlineKade prices",
+    "Luxe Colombo prices",
+    "Fresh Harvest Sri Lanka prices",
     "Sri Lanka grocery prices",
     "recipe cost calculator Sri Lanka",
     "food ingredient database",
@@ -56,7 +60,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "FoodRepo — Sri Lanka Supermarket Prices & Ingredient Database",
     description:
-      "Compare live Sri Lankan supermarket prices across Keells, Cargills, Arpico, SPAR, and Glomark, explore USDA nutrition facts, and calculate recipe costs.",
+      "Compare live Sri Lankan supermarket prices across 9 chains & online grocers (Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, Fresh Harvest), explore USDA nutrition, and calculate recipe costs.",
     url: "https://food.seyone.dev",
     siteName: "FoodRepo",
     locale: "en_US",
@@ -66,7 +70,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "FoodRepo — Sri Lanka Supermarket Prices & Ingredient Database",
     description:
-      "Compare live Sri Lankan supermarket prices across Keells, Cargills, Arpico, SPAR, and Glomark, explore USDA nutrition facts, and calculate recipe costs.",
+      "Compare live Sri Lankan supermarket prices across 9 chains & online grocers (Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, Fresh Harvest), explore USDA nutrition, and calculate recipe costs.",
   },
   manifest: "/site.webmanifest",
   icons: {
@@ -108,6 +112,9 @@ const rootJsonLd = {
       sameAs: [
         "https://github.com/seyone22/ingredient-database-api",
         "https://seyone.dev",
+        "https://www.kaggle.com/datasets/seyonegunasingham/sri-lanka-cost-of-protein-and-food-prices-dec-2026",
+        "https://huggingface.co/datasets/Seyone/sri-lanka-cost-of-protein-dec-2026",
+        "https://glama.ai/mcp/connectors/dev.seyone.food/food-repo",
       ],
     },
     {

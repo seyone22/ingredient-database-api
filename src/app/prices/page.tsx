@@ -15,9 +15,9 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title:
-    "Sri Lanka Grocery & Vegetable Prices Today (Keells, Cargills, SPAR, Arpico & Glomark)",
+    "Sri Lanka Grocery & Vegetable Prices Today (9 Supermarkets & Online Grocers)",
   description:
-    "Compare today's live Sri Lankan supermarket prices for rice, coconut, lime, green chili, onions, dhal, eggs, chicken, and milk powder across Keells, Cargills, Arpico, SPAR, and Glomark.",
+    "Compare today's live Sri Lankan supermarket prices for rice, coconut, lime, green chili, onions, dhal, eggs, chicken, and milk powder across Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest.",
   keywords: [
     "Sri Lanka grocery prices today",
     "Sri Lanka vegetable prices today",
@@ -25,6 +25,10 @@ export const metadata: Metadata = {
     "SPAR Sri Lanka prices",
     "Arpico supermarket prices",
     "Glomark prices",
+    "Lassana supermarket prices",
+    "OnlineKade prices",
+    "Luxe Colombo prices",
+    "Fresh Harvest Sri Lanka prices",
     "lime price Sri Lanka",
     "green chili price Sri Lanka",
     "coconut price Sri Lanka",
@@ -33,7 +37,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Sri Lanka Grocery & Vegetable Prices Today | FoodRepo",
     description:
-      "Live daily supermarket price comparison across Keells, Cargills, Arpico, SPAR, and Glomark with 7-day and 30-day changes.",
+      "Live daily supermarket price comparison across 9 Sri Lankan supermarkets & online grocers (Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, Fresh Harvest).",
     url: "/prices",
   },
 };
@@ -84,7 +88,7 @@ export default async function PricesTodayPage() {
       buildDatasetJsonLd({
         name: "Sri Lanka Supermarket Grocery Prices Today",
         description:
-          "Daily retail price comparison of Sri Lankan household staples across Keells, Cargills, Arpico, SPAR, and Glomark.",
+          "Daily retail price comparison of Sri Lankan household staples across Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest.",
         url: "https://food.seyone.dev/prices",
         dateModified: updatedAt.toISOString(),
         variableMeasured: [

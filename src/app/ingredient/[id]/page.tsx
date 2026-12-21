@@ -260,6 +260,10 @@ export async function generateMetadata({
       "SPAR",
       "Arpico",
       "Glomark",
+      "Lassana",
+      "OnlineKade",
+      "Luxe Colombo",
+      "Fresh Harvest",
     ],
     alternates: {
       canonical: canonicalUrl,

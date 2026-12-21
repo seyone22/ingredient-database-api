@@ -53,12 +53,13 @@ const AI_CATALOG = {
       identifier: "urn:air:food.seyone.dev:dataset:prices-today",
       displayName: "Sri Lanka Supermarket Prices Today",
       description:
-        "Normalized daily LKR/kg and LKR/L price comparison across Keells, Cargills, Arpico, SPAR, and Glomark.",
+        "Normalized daily LKR/kg and LKR/L price comparison across 9 Sri Lankan supermarkets & online grocers: Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest.",
       type: "text/html",
       url: "https://food.seyone.dev/prices",
       representativeQueries: [
         "Cargills Food City price list today in Sri Lanka",
-        "Keells vs Cargills vs SPAR vegetable prices today",
+        "Keells vs Cargills vs Lassana vs OnlineKade grocery prices today",
+        "Luxe Colombo and Fresh Harvest specialty meat and cheese prices Sri Lanka",
         "Sri Lanka grocery and vegetable prices today",
       ],
     },

@@ -1,6 +1,6 @@
 export const FOODREPO_SKILL_MD = `---
 name: foodrepo
-description: Query FoodRepo's canonical culinary ingredient database, USDA FoodData Central nutrition profiles, Sri Lankan supermarket retail prices (Keells, Cargills, Arpico, SPAR, Glomark), and official DCS/CBSL/HARTI economic centre prices.
+description: Query FoodRepo's canonical culinary ingredient database, USDA FoodData Central nutrition profiles, Sri Lankan supermarket & online grocery prices (Keells, Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, Fresh Harvest), and official DCS/CBSL/HARTI economic centre prices.
 ---
 
 # FoodRepo Agent Skill

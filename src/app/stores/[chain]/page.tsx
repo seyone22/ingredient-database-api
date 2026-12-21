@@ -25,25 +25,25 @@ export const STORE_CHAINS: Record<
     name: "Keells",
     fullName: "Keells Super",
     description:
-      "Compare live Keells Super grocery and ingredient prices per kg/L in Sri Lanka against Cargills, Arpico, SPAR, and Glomark — see which essentials are cheapest at Keells today.",
+      "Compare live Keells Super grocery and ingredient prices per kg/L in Sri Lanka against Cargills, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest — see which essentials are cheapest at Keells today.",
   },
   cargills: {
     name: "Cargills",
     fullName: "Cargills Food City",
     description:
-      "Compare live Cargills Food City grocery and ingredient prices per kg/L in Sri Lanka against Keells, Arpico, SPAR, and Glomark — see where Cargills beats competitors today.",
+      "Compare live Cargills Food City grocery and ingredient prices per kg/L in Sri Lanka against Keells, Arpico, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest — see where Cargills beats competitors today.",
   },
   arpico: {
     name: "Arpico",
     fullName: "Arpico Supercentre",
     description:
-      "Compare live Arpico Supercentre grocery and ingredient prices per kg/L in Sri Lanka against Keells, Cargills, SPAR, and Glomark.",
+      "Compare live Arpico Supercentre grocery and ingredient prices per kg/L in Sri Lanka against Keells, Cargills, SPAR, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest.",
   },
   spar: {
     name: "SPAR",
     fullName: "SPAR Sri Lanka",
     description:
-      "Compare live SPAR Sri Lanka grocery and ingredient prices per kg/L against Keells, Cargills, Arpico, and Glomark.",
+      "Compare live SPAR Sri Lanka grocery and ingredient prices per kg/L against Keells, Cargills, Arpico, Glomark, Lassana, OnlineKade, Luxe Colombo, and Fresh Harvest.",
   },
   glomark: {
     name: "Glomark",
@@ -202,7 +202,7 @@ export default async function StoreHubPage({
         variableMeasured: [
           "Retail price per kg/L (LKR)",
           "Cheapest supermarket comparison",
-          "Spread vs 5-chain Sri Lankan median",
+          "Spread vs 9-store Sri Lankan median",
         ],
       }),
       ...(summary && items.length > 0
