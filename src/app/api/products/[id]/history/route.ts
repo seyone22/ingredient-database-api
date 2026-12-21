@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getInternalBackendHeaders } from "@/lib/backend-client";
 
 const NESTJS_API_BASE =
   process.env.FOODREPO_API_URL || "https://foodapi.seyone.dev/api/v1";
@@ -15,10 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: any }) {
     }
 
     const backendRes = await fetch(`${NESTJS_API_BASE}/products/${id}/history`, {
-      headers: {
-        Accept: "application/json",
-        "x-foodrepo-frontend": "1",
-      },
+      headers: getInternalBackendHeaders(),
       next: { revalidate: 1800 },
     });
 

@@ -31,6 +31,17 @@ export function isConnectionOrTimeoutError(err: unknown): boolean {
   );
 }
 
+export function getInternalBackendHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "x-foodrepo-frontend": "1",
+  };
+  if (process.env.INTERNAL_API_SECRET) {
+    headers["x-foodrepo-internal-secret"] = process.env.INTERNAL_API_SECRET;
+  }
+  return headers;
+}
+
 export async function fetchFromBackendApi<T = unknown>(
   pathOrUrl: string,
   options: BackendFetchOptions = {},
@@ -66,8 +77,7 @@ export async function fetchFromBackendApi<T = unknown>(
         ...fetchInit,
         signal: controller.signal,
         headers: {
-          Accept: "application/json",
-          "x-foodrepo-frontend": "1",
+          ...getInternalBackendHeaders(),
           ...(fetchInit.headers || {}),
         },
       });
