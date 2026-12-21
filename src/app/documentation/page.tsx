@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import CommercialDataBanner from "@/components/CommercialDataBanner";
 import NavBar from "@/components/navbar/NavBar";
 import Footer from "@/components/footer/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -957,6 +958,10 @@ export default function DocumentationPage() {
               </CardContent>
             </Card>
           </div>
+        </div>
+
+        <div className="mt-8">
+          <CommercialDataBanner context="API Documentation" />
         </div>
       </main>
 

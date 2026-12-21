@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import CommercialDataBanner from "@/components/CommercialDataBanner";
 import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
@@ -415,7 +416,7 @@ export default async function MarketsDirectoryPage() {
                 Sri Lanka Supermarket Prices Today
               </h2>
               <p className="text-xs text-muted-foreground">
-                Compare Keells, Cargills, Arpico, SPAR, and Glomark side by
+                Compare 9 Sri Lankan supermarkets &amp; online grocers side by
                 side.
               </p>
             </div>
@@ -441,6 +442,8 @@ export default async function MarketsDirectoryPage() {
             <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary shrink-0" />
           </Link>
         </section>
+
+        <CommercialDataBanner context="Economic Centres & Markets" />
       </main>
 
       <Footer />

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PRICE_CATEGORIES } from "@/app/prices/[category]/page";
 import { STORE_CHAINS } from "@/app/stores/[chain]/page";
+import CommercialDataBanner from "@/components/CommercialDataBanner";
 import Footer from "@/components/footer/Footer";
 import NavBar from "@/components/navbar/NavBar";
 import StoreLogo from "@/components/StoreLogo";
@@ -281,6 +282,8 @@ export default async function PricesTodayPage() {
             <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary shrink-0" />
           </Link>
         </section>
+
+        <CommercialDataBanner context="Supermarket Prices" />
       </main>
 
       <Footer />
