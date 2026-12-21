@@ -17,16 +17,24 @@ export async function GET(req: NextRequest, { params }: { params: any }) {
     const backendRes = await fetch(`${NESTJS_API_BASE}/products/${id}/history`, {
       headers: {
         Accept: "application/json",
+        "x-foodrepo-frontend": "1",
       },
+      next: { revalidate: 1800 },
     });
 
     const data = await backendRes.json();
 
+    const responseHeaders: Record<string, string> = {
+      "X-Powered-By": "foodrepo-api (NestJS)",
+    };
+    if (backendRes.ok) {
+      responseHeaders["Cache-Control"] =
+        "public, max-age=600, s-maxage=1800, stale-while-revalidate=3600";
+    }
+
     return NextResponse.json(data, {
       status: backendRes.status,
-      headers: {
-        "X-Powered-By": "foodrepo-api (NestJS)",
-      },
+      headers: responseHeaders,
     });
   } catch (err: any) {
     console.error("Error fetching price history:", err);

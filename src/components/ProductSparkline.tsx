@@ -1,8 +1,10 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getProductSalesHistory } from "@/actions/stock.actions";
+
+const sparklineCache = new Map<string, number[] | null>();
 
 interface ProductSparklineProps {
   productId: string;
@@ -21,10 +23,43 @@ export default function ProductSparkline({
   className,
   onClick,
 }: ProductSparklineProps) {
-  const [data, setData] = useState<number[] | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `${mode}:${productId}`;
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(() => sparklineCache.has(cacheKey));
+  const [data, setData] = useState<number[] | null>(() =>
+    sparklineCache.has(cacheKey) ? (sparklineCache.get(cacheKey) ?? null) : null,
+  );
+  const [loading, setLoading] = useState(() => !sparklineCache.has(cacheKey));
 
   useEffect(() => {
+    if (visible) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "150px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (sparklineCache.has(cacheKey)) {
+      setData(sparklineCache.get(cacheKey) ?? null);
+      setLoading(false);
+      return;
+    }
+
     let isMounted = true;
     const controller = new AbortController();
 
@@ -63,8 +98,10 @@ export default function ProductSparkline({
           history = await fetchPriceHistory();
         }
 
+        const result = history.length >= 2 ? history : null;
+        sparklineCache.set(cacheKey, result);
         if (isMounted) {
-          setData(history.length >= 2 ? history : null);
+          setData(result);
           setLoading(false);
         }
       } catch (err: any) {
@@ -82,12 +119,19 @@ export default function ProductSparkline({
       isMounted = false;
       controller.abort();
     };
-  }, [productId, mode]);
+  }, [productId, mode, visible, cacheKey]);
 
-  if (loading) {
+  if (!visible || loading) {
     return (
-      <div className="flex items-center justify-center h-6 w-full">
-        <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground/40" />
+      <div
+        ref={containerRef}
+        className="flex items-center justify-center h-6 w-full"
+      >
+        {visible ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground/40" />
+        ) : (
+          <span className="text-xs text-muted-foreground/30 select-none">·</span>
+        )}
       </div>
     );
   }
