@@ -153,7 +153,7 @@ const GOOGLE_ROOT_FINGERPRINTS = new Set(
 
 const EXPECTED_PACKAGE_NAME = "com.seyone22.cook";
 const CHALLENGE_TTL_MS = 120_000;
-const REQUEST_TS_WINDOW_MS = 60_000;
+const REQUEST_TS_WINDOW_MS = 300_000;
 const GRANT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Android Key Attestation extension OID: 1.3.6.1.4.1.11129.2.1.17

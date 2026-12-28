@@ -329,6 +329,7 @@ export async function POST(req: NextRequest) {
     rawBody,
   });
   if (!sigCheck.ok) {
+    console.warn("Cook chat 401:", sigCheck.reason);
     return NextResponse.json(
       { error: `Device attestation required: ${sigCheck.reason}` },
       { status: 401 }
