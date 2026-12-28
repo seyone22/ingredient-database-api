@@ -156,11 +156,24 @@ interface PendingAppAction {
 }
 
 interface ClientStepPayload {
-  stepType: "READ_RECIPE" | "ENRICH_AND_VERIFY_PRICING" | "DEDUPE_INGREDIENTS";
+  stepType:
+    | "READ_RECIPE"
+    | "ENRICH_AND_VERIFY_PRICING"
+    | "DEDUPE_INGREDIENTS"
+    | "AUDIT_INGREDIENT_MAPPINGS"
+    | "FIX_INGREDIENT_MAPPING";
   toolName: string;
   recipeId?: string | null;
   recipeName?: string | null;
   forceRefresh?: boolean;
+  filter?: string | null;
+  fixes?: Array<{
+    ingredientId?: string | null;
+    currentName: string;
+    newName?: string | null;
+    newFoodDbId?: string | null;
+    refreshPrices?: boolean;
+  }>;
 }
 
 interface SavedMemoryAction {
@@ -191,8 +204,8 @@ function buildSystemInstruction(grounding?: CookChatRequest["grounding"]): strin
     "Timers: When you recommend a specific wait, chill, simmer, or bake duration, call `suggest_timer` so the user gets a one-tap timer chip.",
     "Live Prices: When the user asks about current supermarket prices or pack sizes in Sri Lanka, call `lookup_foodrepo_price`. Never invent prices.",
     "Ingredient Details (On-Demand): ONLY when the user specifically asks for nutrition facts, density/conversions, substitutes, pairings, dietary flags, or flavor profiles, call `lookup_foodrepo_details`. Do not fetch full details for routine price or shopping list queries.",
-    "Recipes & Shopping Lists (CRUD + Rich Cards): You CAN list, create, modify, and delete recipes and shopping lists directly in the app! Use `list_recipes`, `list_shopping_lists`, `save_recipe`, `delete_recipe`, `save_shopping_list`, `delete_shopping_list`, and `present_checklist` so the user gets rich interactive cards in chat. When modifying a grounded recipe or list, preserve unchanged items unless asked to replace them.",
-    "Multi-Step Device Tools: When you need to inspect a saved recipe that isn't currently grounded, call `read_saved_recipe` (using its `recipeId` from `<saved_recipes_directory>` or `recipeName`) — the app will execute it locally and send back `[DEVICE_TOOL_RESULTS]` in the next turn so you can continue. After creating or updating a recipe (e.g., copying, cleaning, or fixing), if the user asked to verify pricing/ingredient mapping or you want to ensure FoodRepo prices & links are populated, call `enrich_and_verify_recipe_pricing` (and `deduplicate_ingredients` if asked to clean duplicates). Never claim a step is done before its `[DEVICE_TOOL_RESULTS]` confirm it.",
+    "Recipes & Shopping Lists (CRUD + Rich Cards): You CAN list, create, modify, and delete recipes and shopping lists directly in the app! Use `list_recipes`, `list_shopping_lists`, `save_recipe`, `delete_recipe`, `save_shopping_list`, `delete_shopping_list`, and `present_checklist` so the user gets rich interactive cards in chat. When modifying a grounded recipe or list, preserve unchanged items unless asked to replace them. When calling `save_recipe`, ALWAYS use clean canonical supermarket ingredient names (e.g. `Fuji apple`, `All-purpose flour`, `Unsalted butter`, `Egg`) and put prep/quality/temperature adjectives (`crisp`, `cold`, `softened`, `peeled, cored`) in `notes`, NEVER in `name`.",
+    "Multi-Step Device Tools: When you need to inspect a saved recipe that isn't currently grounded, call `read_saved_recipe` (using its `recipeId` from `<saved_recipes_directory>` or `recipeName`) — the app will execute it locally and send back tool results in the next turn so you can continue. After creating or updating a recipe, call `enrich_and_verify_recipe_pricing` (with `forceRefresh: true` when overwriting stale cached prices). To audit or fix wrong FoodRepo mappings/names in the user's Ingredient Library, call `audit_ingredient_mappings`, verify the right canonical FoodRepo ID with `lookup_foodrepo_details` if needed, apply changes with `fix_ingredient_mapping`, and run `deduplicate_ingredients` to merge duplicates. Never claim a step is done before its tool results confirm it.",
     "No Duplication With Rich Cards: Whenever you emit a rich card (`save_shopping_list`, `save_recipe`, `present_checklist`, `list_recipes`, `list_shopping_lists`), the app renders the full interactive card (all items, quantities, stores, prices, and steps) right below your message. Keep your text reply to 1-2 short sentences (confirming the action or noting a quick tip/total) — NEVER repeat the full shopping list, ingredient list, or checklist items as text bullet points."
   ];
 
@@ -432,6 +445,45 @@ const TOOL_DECLARATIONS = [
         parameters: {
           type: "OBJECT",
           properties: {}
+        }
+      },
+      {
+        name: "audit_ingredient_mappings",
+        description:
+          "Inspect the user's local Ingredient Library on-device, returning each ingredient's ID, name, current FoodRepo foodDbId, cheapest cached LKR price, and recipe usage count so you can spot unmapped, mis-mapped, or adjective-polluted ingredients.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            filter: {
+              type: "STRING",
+              description: "Optional filter: 'issues' (only unmapped/unpriced/suspicious) or 'all' (default 'all')"
+            }
+          }
+        }
+      },
+      {
+        name: "fix_ingredient_mapping",
+        description:
+          "Rename messy ingredients (e.g. 'crisp red apples' -> 'Fuji apple') and/or re-link their FoodRepo foodDbId on-device, updating affected recipe ingredients and refreshing live FoodRepo prices.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            fixes: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  ingredientId: { type: "STRING", description: "UUID of the local Ingredient if known" },
+                  currentName: { type: "STRING", description: "Current ingredient name in the library" },
+                  newName: { type: "STRING", description: "Optional clean canonical name to rename to" },
+                  newFoodDbId: { type: "STRING", description: "Optional FoodRepo ingredient UUID to link to" },
+                  refreshPrices: { type: "BOOLEAN", description: "Whether to force-refresh FoodRepo prices (default true)" }
+                },
+                required: ["currentName"]
+              }
+            }
+          },
+          required: ["fixes"]
         }
       },
       {
@@ -970,6 +1022,27 @@ export async function POST(req: NextRequest) {
           clientSteps.push({
             stepType: "DEDUPE_INGREDIENTS",
             toolName: fc.name
+          });
+        } else if (fc.name === "audit_ingredient_mappings") {
+          const filter = args.filter ? sanitizeTextForPrompt(String(args.filter), 32) : "all";
+          clientSteps.push({
+            stepType: "AUDIT_INGREDIENT_MAPPINGS",
+            toolName: fc.name,
+            filter
+          });
+        } else if (fc.name === "fix_ingredient_mapping") {
+          const rawFixes = Array.isArray(args.fixes) ? args.fixes : [];
+          const fixes = rawFixes.slice(0, 40).map((raw: Record<string, unknown>) => ({
+            ingredientId: raw.ingredientId ? String(raw.ingredientId) : null,
+            currentName: sanitizeTextForPrompt(String(raw.currentName ?? ""), 120),
+            newName: raw.newName ? sanitizeTextForPrompt(String(raw.newName), 120) : null,
+            newFoodDbId: raw.newFoodDbId ? String(raw.newFoodDbId) : null,
+            refreshPrices: raw.refreshPrices !== false
+          })).filter((f: { currentName: string }) => f.currentName.length > 0);
+          clientSteps.push({
+            stepType: "FIX_INGREDIENT_MAPPING",
+            toolName: fc.name,
+            fixes
           });
         } else if (fc.name === "save_kitchen_memory") {
           const category = sanitizeTextForPrompt(String(args.category ?? "PREFERENCE"), 32) || "PREFERENCE";
