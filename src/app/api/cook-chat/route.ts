@@ -4,7 +4,7 @@ import { verifySignedRequest } from "@/lib/cook-attestation";
 const NESTJS_API_BASE =
   process.env.FOODREPO_API_URL || "https://foodapi.seyone.dev/api/v1";
 
-const ALLOWED_MODELS = new Set(["gemini-2.5-flash", "gemini-2.5-pro"]);
+const ALLOWED_MODELS = new Set(["gemini-4-hydrogen"]);
 
 interface CookChatMessage {
   role: "user" | "model";
@@ -263,7 +263,7 @@ async function generateShortTitle(
 ): Promise<string | undefined> {
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -352,7 +352,7 @@ export async function POST(req: NextRequest) {
   }
 
   const model =
-    body.model && ALLOWED_MODELS.has(body.model) ? body.model : "gemini-2.5-flash";
+    body.model && ALLOWED_MODELS.has(body.model) ? body.model : "gemini-4-hydrogen";
   const systemInstruction = buildSystemInstruction(body.grounding);
 
   const contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> =
