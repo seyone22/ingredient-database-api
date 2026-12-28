@@ -114,6 +114,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (sitemapRes.ok && Array.isArray(sitemapRes.data?.entries)) {
     for (const entry of sitemapRes.data.entries) {
+      if ((entry.productCount ?? 0) < 3) continue;
       const slug = slugifyIngredient(entry.name) || entry.id;
       if (seenSlugs.has(slug)) continue;
       seenSlugs.add(slug);

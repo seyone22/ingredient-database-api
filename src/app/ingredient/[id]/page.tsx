@@ -146,7 +146,7 @@ function summarizePricing(products: any[]) {
     if (
       typeof p?.price === "number" &&
       Number.isFinite(p.price) &&
-      p.price > 0
+      p.price >= 1
     ) {
       validPrices.push(p.price);
     }
@@ -247,9 +247,14 @@ export async function generateMetadata({
       ? ingredient.image.url
       : undefined;
 
+  const isThinUnpricedStub = !pricing && openMarketCount === 0;
+
   return {
     title,
     description,
+    ...(isThinUnpricedStub
+      ? { robots: { index: false, follow: true } }
+      : {}),
     keywords: [
       `${displayName} price Sri Lanka`,
       `${displayName} nutrition`,
