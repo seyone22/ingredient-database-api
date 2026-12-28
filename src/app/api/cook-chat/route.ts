@@ -160,6 +160,7 @@ interface ClientStepPayload {
   toolName: string;
   recipeId?: string | null;
   recipeName?: string | null;
+  forceRefresh?: boolean;
 }
 
 interface SavedMemoryAction {
@@ -416,6 +417,10 @@ const TOOL_DECLARATIONS = [
             recipeName: {
               type: "STRING",
               description: "Optional recipe title to match if recipeId is unknown"
+            },
+            forceRefresh: {
+              type: "BOOLEAN",
+              description: "Set true to force-overwrite all cached FoodRepo mappings and supermarket prices for every ingredient in the recipe"
             }
           }
         }
@@ -953,11 +958,13 @@ export async function POST(req: NextRequest) {
         } else if (fc.name === "enrich_and_verify_recipe_pricing") {
           const recipeId = args.recipeId ? String(args.recipeId) : null;
           const recipeName = args.recipeName ? sanitizeTextForPrompt(String(args.recipeName), 120) : null;
+          const forceRefresh = Boolean(args.forceRefresh);
           clientSteps.push({
             stepType: "ENRICH_AND_VERIFY_PRICING",
             toolName: fc.name,
             recipeId,
-            recipeName
+            recipeName,
+            forceRefresh
           });
         } else if (fc.name === "deduplicate_ingredients") {
           clientSteps.push({
