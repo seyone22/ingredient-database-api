@@ -41,6 +41,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { slugifyIngredient } from "@/lib/ingredient-seo";
 import {
   computePricingInsights,
   getUnitPriceData,
@@ -48,23 +49,37 @@ import {
 } from "@/lib/pricing-insights";
 import { cn } from "@/lib/utils";
 
-const getFormattedImageUrl = (product: any) => {
+const getFormattedImageUrl = (product: any): string | null => {
   if (!product) return null;
-  let imgUrl = product.url || product.imageUrl;
 
-  if (!imgUrl && product.raw) {
+  const candidates: unknown[] = [product.imageUrl, product.url];
+  if (product.raw) {
     try {
       const rawObj =
         typeof product.raw === "string" ? JSON.parse(product.raw) : product.raw;
-      imgUrl = rawObj?.image || rawObj?.images?.[0]?.src || rawObj?.imageUrl;
-    } catch (e) {}
+      candidates.push(
+        rawObj?.image,
+        rawObj?.images?.[0]?.src,
+        rawObj?.imageUrl,
+      );
+    } catch {}
   }
 
-  if (!imgUrl) return null;
-  if (imgUrl.startsWith("/")) {
-    imgUrl = `https://cargillsonline.com${imgUrl}`;
+  for (const raw of candidates) {
+    if (typeof raw !== "string") continue;
+    let candidate = raw.trim();
+    if (!candidate) continue;
+    if (candidate.startsWith("//")) {
+      candidate = `https:${candidate}`;
+    } else if (candidate.startsWith("/")) {
+      candidate = `https://cargillsonline.com${candidate}`;
+    }
+    if (/^https?:\/\/[^/\s]+\.[^/\s]+/i.test(candidate)) {
+      return candidate;
+    }
   }
-  return imgUrl;
+
+  return null;
 };
 
 interface RetailProductsPricingProps {
@@ -592,7 +607,7 @@ export default function RetailProductsPricing({
                 from culinary substitute (
                 {resolvedFrom.id ? (
                   <Link
-                    href={`/ingredient/${resolvedFrom.id}`}
+                    href={`/ingredient/${slugifyIngredient(resolvedFrom.ingredient) || resolvedFrom.id}`}
                     className="font-bold underline hover:text-amber-700 dark:hover:text-amber-100 transition-colors inline-flex items-center gap-0.5"
                   >
                     {resolvedFrom.ingredient}
@@ -610,7 +625,7 @@ export default function RetailProductsPricing({
                 derived from parent ingredient (
                 {resolvedFrom.id ? (
                   <Link
-                    href={`/ingredient/${resolvedFrom.id}`}
+                    href={`/ingredient/${slugifyIngredient(resolvedFrom.ingredient) || resolvedFrom.id}`}
                     className="font-bold underline hover:text-amber-700 dark:hover:text-amber-100 transition-colors inline-flex items-center gap-0.5"
                   >
                     {resolvedFrom.ingredient}
@@ -628,7 +643,7 @@ export default function RetailProductsPricing({
                 from its immediate parent ingredient (
                 {resolvedFrom.id ? (
                   <Link
-                    href={`/ingredient/${resolvedFrom.id}`}
+                    href={`/ingredient/${slugifyIngredient(resolvedFrom.ingredient) || resolvedFrom.id}`}
                     className="font-bold underline hover:text-amber-700 dark:hover:text-amber-100 transition-colors inline-flex items-center gap-0.5"
                   >
                     {resolvedFrom.ingredient}
@@ -646,7 +661,7 @@ export default function RetailProductsPricing({
                 Displaying market pricing from ancestor ingredient (
                 {resolvedFrom.id ? (
                   <Link
-                    href={`/ingredient/${resolvedFrom.id}`}
+                    href={`/ingredient/${slugifyIngredient(resolvedFrom.ingredient) || resolvedFrom.id}`}
                     className="font-bold underline hover:text-amber-700 dark:hover:text-amber-100 transition-colors inline-flex items-center gap-0.5"
                   >
                     {resolvedFrom.ingredient}
