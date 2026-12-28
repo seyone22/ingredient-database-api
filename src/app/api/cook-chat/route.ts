@@ -306,6 +306,10 @@ export async function POST(req: NextRequest) {
   } else {
     const providedKey = req.headers.get("x-cook-app-key");
     if (!providedKey || providedKey !== expectedKey) {
+      console.warn("Cook chat 401: invalid x-cook-app-key", {
+        hasKey: Boolean(providedKey),
+        len: providedKey?.length ?? 0,
+      });
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
   }
