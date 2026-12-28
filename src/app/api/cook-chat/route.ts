@@ -76,6 +76,7 @@ interface CookChatRequest {
     shoppingLists?: Array<{ id: number; name: string; itemCount?: number; completed?: boolean }>;
   };
   generateTitle?: boolean;
+  agentRound?: number;
 }
 
 interface RichCardItem {
@@ -142,6 +143,12 @@ interface PendingAppAction {
   }>;
 }
 
+interface ClientStepPayload {
+  stepType: "READ_RECIPE" | "ENRICH_AND_VERIFY_PRICING" | "DEDUPE_INGREDIENTS";
+  recipeId?: string | null;
+  recipeName?: string | null;
+}
+
 interface SavedMemoryAction {
   category: string;
   content: string;
@@ -171,6 +178,7 @@ function buildSystemInstruction(grounding?: CookChatRequest["grounding"]): strin
     "Live Prices: When the user asks about current supermarket prices or pack sizes in Sri Lanka, call `lookup_foodrepo_price`. Never invent prices.",
     "Ingredient Details (On-Demand): ONLY when the user specifically asks for nutrition facts, density/conversions, substitutes, pairings, dietary flags, or flavor profiles, call `lookup_foodrepo_details`. Do not fetch full details for routine price or shopping list queries.",
     "Recipes & Shopping Lists (CRUD + Rich Cards): You CAN list, create, modify, and delete recipes and shopping lists directly in the app! Use `list_recipes`, `list_shopping_lists`, `save_recipe`, `delete_recipe`, `save_shopping_list`, `delete_shopping_list`, and `present_checklist` so the user gets rich interactive cards in chat. When modifying a grounded recipe or list, preserve unchanged items unless asked to replace them.",
+    "Multi-Step Device Tools: When you need to inspect a saved recipe that isn't currently grounded, call `read_saved_recipe` (using its `recipeId` from `<saved_recipes_directory>` or `recipeName`) — the app will execute it locally and send back `[DEVICE_TOOL_RESULTS]` in the next turn so you can continue. After creating or updating a recipe (e.g., copying, cleaning, or fixing), if the user asked to verify pricing/ingredient mapping or you want to ensure FoodRepo prices & links are populated, call `enrich_and_verify_recipe_pricing` (and `deduplicate_ingredients` if asked to clean duplicates). Never claim a step is done before its `[DEVICE_TOOL_RESULTS]` confirm it.",
     "No Duplication With Rich Cards: Whenever you emit a rich card (`save_shopping_list`, `save_recipe`, `present_checklist`, `list_recipes`, `list_shopping_lists`), the app renders the full interactive card (all items, quantities, stores, prices, and steps) right below your message. Keep your text reply to 1-2 short sentences (confirming the action or noting a quick tip/total) — NEVER repeat the full shopping list, ingredient list, or checklist items as text bullet points."
   ];
 
@@ -361,6 +369,51 @@ const TOOL_DECLARATIONS = [
               description: "Optional keyword filter for list names"
             }
           }
+        }
+      },
+      {
+        name: "read_saved_recipe",
+        description:
+          "Read the full ingredients, quantities, units, notes, instructions, and current FoodRepo mapping/pricing of any saved recipe on the user's device. Use this before copying, editing, or auditing a recipe that is not already in <grounded_recipe>.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            recipeId: {
+              type: "STRING",
+              description: "UUID of the saved recipe from <saved_recipes_directory>"
+            },
+            recipeName: {
+              type: "STRING",
+              description: "Optional recipe title fallback if recipeId is not known"
+            }
+          }
+        }
+      },
+      {
+        name: "enrich_and_verify_recipe_pricing",
+        description:
+          "Run FoodRepo ingredient matching, enrichment, and proportional LKR cost verification on a saved recipe (or the recipe just created/updated in this turn). Returns exact matched FoodRepo items, per-line LKR costs, and any unpriced items.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            recipeId: {
+              type: "STRING",
+              description: "UUID of the saved recipe to verify; omit to verify the recipe created/updated in this turn"
+            },
+            recipeName: {
+              type: "STRING",
+              description: "Optional recipe title to match if recipeId is unknown"
+            }
+          }
+        }
+      },
+      {
+        name: "deduplicate_ingredients",
+        description:
+          "Run the app's local ingredient deduplication across the user's Ingredient Library to merge duplicate entries (e.g. 'eggs' and 'large eggs').",
+        parameters: {
+          type: "OBJECT",
+          properties: {}
         }
       },
       {
@@ -722,17 +775,21 @@ export async function POST(req: NextRequest) {
   }
 
   // 5. Fast pre-flight scope & prompt-injection check (0 Gemini tokens spent)
-  const latestUserMsg = [...body.messages].reverse().find((m) => m.role === "user");
-  const scopeCheck = classifyRequestScope(
-    latestUserMsg?.text ?? "",
-    Boolean(latestUserMsg?.imageBase64)
-  );
-  if (!scopeCheck.allowed) {
-    return NextResponse.json({
-      reply: scopeCheck.refusalReply,
-      newMemories: [],
-      suggestedTimers: []
-    });
+  // Skip on automated device-tool continuation rounds where the latest message is [DEVICE_TOOL_RESULTS].
+  const isAgentContinuation = typeof body.agentRound === "number" && body.agentRound > 0;
+  if (!isAgentContinuation) {
+    const latestUserMsg = [...body.messages].reverse().find((m) => m.role === "user");
+    const scopeCheck = classifyRequestScope(
+      latestUserMsg?.text ?? "",
+      Boolean(latestUserMsg?.imageBase64)
+    );
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({
+        reply: scopeCheck.refusalReply,
+        newMemories: [],
+        suggestedTimers: []
+      });
+    }
   }
 
   const model =
@@ -763,6 +820,7 @@ export async function POST(req: NextRequest) {
   const suggestedTimers: SuggestedTimerAction[] = [];
   const richCards: RichCardPayload[] = [];
   const pendingActions: PendingAppAction[] = [];
+  const clientSteps: ClientStepPayload[] = [];
   let replyText = "";
 
   try {
@@ -858,6 +916,44 @@ export async function POST(req: NextRequest) {
           const result = await executeFoodRepoDetailsLookup(query);
           functionResponseParts.push({
             functionResponse: { name: fc.name, response: result }
+          });
+        } else if (fc.name === "read_saved_recipe") {
+          const recipeId = args.recipeId ? String(args.recipeId) : null;
+          const recipeName = args.recipeName ? sanitizeTextForPrompt(String(args.recipeName), 120) : null;
+          clientSteps.push({
+            stepType: "READ_RECIPE",
+            recipeId,
+            recipeName
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { queuedOnDevice: true, stepType: "READ_RECIPE", recipeId, recipeName }
+            }
+          });
+        } else if (fc.name === "enrich_and_verify_recipe_pricing") {
+          const recipeId = args.recipeId ? String(args.recipeId) : null;
+          const recipeName = args.recipeName ? sanitizeTextForPrompt(String(args.recipeName), 120) : null;
+          clientSteps.push({
+            stepType: "ENRICH_AND_VERIFY_PRICING",
+            recipeId,
+            recipeName
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { queuedOnDevice: true, stepType: "ENRICH_AND_VERIFY_PRICING", recipeId, recipeName }
+            }
+          });
+        } else if (fc.name === "deduplicate_ingredients") {
+          clientSteps.push({
+            stepType: "DEDUPE_INGREDIENTS"
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { queuedOnDevice: true, stepType: "DEDUPE_INGREDIENTS" }
+            }
           });
         } else if (fc.name === "save_kitchen_memory") {
           const category = sanitizeTextForPrompt(String(args.category ?? "PREFERENCE"), 32) || "PREFERENCE";
@@ -1101,10 +1197,16 @@ export async function POST(req: NextRequest) {
         role: "user",
         parts: functionResponseParts
       });
+
+      if (clientSteps.length > 0) {
+        // Yield back to the Android client so it can execute Room/FoodRepo steps locally
+        // and resume with [DEVICE_TOOL_RESULTS] on the next agentRound.
+        break;
+      }
     }
 
     let threadTitle: string | undefined;
-    if (body.generateTitle) {
+    if (body.generateTitle && !isAgentContinuation) {
       const firstUserMsg = body.messages.find((m) => m.role === "user")?.text;
       if (firstUserMsg) {
         threadTitle = await generateShortTitle(geminiApiKey, firstUserMsg);
@@ -1112,9 +1214,11 @@ export async function POST(req: NextRequest) {
     }
 
     const fallbackReply =
-      richCards.length > 0
-        ? `Updated — see ${richCards.map((c) => `**${c.title}**`).join(", ")} below.`
-        : "I couldn't generate a response for that just now — please try phrasing it again.";
+      clientSteps.length > 0
+        ? "Running device steps…"
+        : richCards.length > 0
+          ? `Updated — see ${richCards.map((c) => `**${c.title}**`).join(", ")} below.`
+          : "I couldn't generate a response for that just now — please try phrasing it again.";
 
     return NextResponse.json({
       reply: replyText || fallbackReply,
@@ -1122,7 +1226,9 @@ export async function POST(req: NextRequest) {
       newMemories,
       suggestedTimers,
       richCards,
-      pendingActions
+      pendingActions,
+      continueAgentLoop: clientSteps.length > 0,
+      clientSteps
     });
   } catch (err) {
     return NextResponse.json(
