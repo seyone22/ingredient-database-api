@@ -168,7 +168,7 @@ function buildSystemInstruction(grounding?: CookChatRequest["grounding"]): strin
     "When the user shares a photo of a pan, dough, custard, or bake, inspect it carefully for visual cues (texture, browning, scorching, thickness, emulsion) and give clear, actionable next steps.",
     "Memory: Whenever the user states a durable culinary fact, preference, equipment detail, substitution rule, or recipe adjustment (e.g., 'remember that...', 'my oven runs hot', '700g apples was too much'), call the `save_kitchen_memory` tool so it is remembered permanently.",
     "Timers: When you recommend a specific wait, chill, simmer, or bake duration, call `suggest_timer` so the user gets a one-tap timer chip.",
-    "Live Prices: When the user asks about current supermarket prices or pack sizes in Sri Lanka, call `lookup_foodrepo_price` to fetch real empirical data from FoodRepo. Never invent prices.",
+    "FoodRepo Data & Live Prices: When the user asks about current supermarket prices, pack sizes, nutrition facts, density, dietary flags, substitutes, or pairings, call `lookup_foodrepo_price` to fetch real empirical data from FoodRepo. Never invent prices or nutrition.",
     "Recipes & Shopping Lists (CRUD + Rich Cards): You CAN list, create, modify, and delete recipes and shopping lists directly in the app! Use `list_recipes`, `list_shopping_lists`, `save_recipe`, `delete_recipe`, `save_shopping_list`, `delete_shopping_list`, and `present_checklist` so the user gets rich interactive cards in chat. When modifying a grounded recipe or list, preserve unchanged items unless asked to replace them.",
     "No Duplication With Rich Cards: Whenever you emit a rich card (`save_shopping_list`, `save_recipe`, `present_checklist`, `list_recipes`, `list_shopping_lists`), the app renders the full interactive card (all items, quantities, stores, prices, and steps) right below your message. Keep your text reply to 1-2 short sentences (confirming the action or noting a quick tip/total) — NEVER repeat the full shopping list, ingredient list, or checklist items as text bullet points."
   ];
@@ -266,7 +266,7 @@ const TOOL_DECLARATIONS = [
       {
         name: "lookup_foodrepo_price",
         description:
-          "Search FoodRepo for real Sri Lankan supermarket prices and pack sizes for an ingredient.",
+          "Search FoodRepo for real Sri Lankan supermarket prices, pack sizes, USDA nutrition (per 100g), density, dietary flags, flavor profile, substitutes, and pairings for an ingredient.",
         parameters: {
           type: "OBJECT",
           properties: {
@@ -495,23 +495,46 @@ async function executeFoodRepoLookup(query: string): Promise<Record<string, unkn
       return { query, found: false, products: [] };
     }
 
-    const priceRes = await fetch(
-      `${NESTJS_API_BASE}/ingredients/${first.id}/price?country=LK`,
-      { headers: { Accept: "application/json" } }
-    );
-    if (!priceRes.ok) {
-      return { ingredient: first.name, ingredientId: first.id, products: [] };
-    }
-    const priceJson = (await priceRes.json()) as {
-      products?: Array<{
-        name: string;
-        price: number;
-        currency: string;
-        quantity: number;
-        unit: string;
-        source?: { name?: string } | string;
-      }>;
-    };
+    const [priceRes, detailRes] = await Promise.all([
+      fetch(`${NESTJS_API_BASE}/ingredients/${first.id}/price?country=LK`, {
+        headers: { Accept: "application/json" }
+      }),
+      fetch(`${NESTJS_API_BASE}/ingredients/${first.id}`, {
+        headers: { Accept: "application/json" }
+      })
+    ]);
+
+    const priceJson = priceRes.ok
+      ? ((await priceRes.json()) as {
+          products?: Array<{
+            name: string;
+            price: number;
+            currency: string;
+            quantity: number;
+            unit: string;
+            source?: { name?: string } | string;
+          }>;
+        })
+      : { products: [] };
+
+    const detailJson = detailRes.ok
+      ? ((await detailRes.json()) as { ingredient?: Record<string, unknown> } & Record<string, unknown>)
+      : null;
+    const ing = (detailJson?.ingredient ?? detailJson ?? {}) as Record<string, unknown>;
+
+    const extractNames = (val: unknown): string[] =>
+      Array.isArray(val)
+        ? val
+            .map((item) =>
+              typeof item === "string"
+                ? item
+                : typeof item === "object" && item !== null && "name" in item
+                  ? String((item as { name?: unknown }).name ?? "")
+                  : ""
+            )
+            .filter(Boolean)
+        : [];
+
     const topProducts = (priceJson.products ?? [])
       .filter((p) => typeof p.price === "number" && p.price > 0)
       .slice(0, 10)
@@ -525,8 +548,18 @@ async function executeFoodRepoLookup(query: string): Promise<Record<string, unkn
       }));
 
     return {
-      ingredient: first.name,
+      ingredient: (ing.name as string | undefined) || first.name,
       ingredientId: first.id,
+      aliases: extractNames(ing.aliases).slice(0, 8),
+      density: ing.density ?? null,
+      dietaryFlags: extractNames(ing.dietaryFlags ?? ing.dietary_flags),
+      flavorProfile: extractNames(ing.flavorProfile ?? ing.flavor_profile),
+      cuisine: extractNames(ing.cuisine),
+      country: extractNames(ing.country),
+      substitutes: extractNames(ing.substitutes).slice(0, 10),
+      pairsWith: extractNames(ing.pairsWith).slice(0, 12),
+      nutrition: ing.nutrition ?? null,
+      comment: typeof ing.comment === "string" ? ing.comment.slice(0, 400) : null,
       products: topProducts
     };
   } catch (err) {
