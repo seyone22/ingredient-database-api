@@ -727,10 +727,17 @@ async function executeFoodRepoDetailsLookup(query: string): Promise<Record<strin
   }
 }
 
+interface GeminiUsageMetadata {
+  promptTokenCount?: number;
+  candidatesTokenCount?: number;
+  thoughtsTokenCount?: number;
+  totalTokenCount?: number;
+}
+
 async function generateShortTitle(
   apiKey: string,
   firstUserText: string
-): Promise<string | undefined> {
+): Promise<{ title?: string; usage?: GeminiUsageMetadata }> {
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -752,22 +759,31 @@ async function generateShortTitle(
         })
       }
     );
-    if (!res.ok) return undefined;
+    if (!res.ok) return {};
     const data = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      usageMetadata?: GeminiUsageMetadata;
     };
     const title = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    return title ? title.replace(/^["']|["']$/g, "").slice(0, 60) : undefined;
+    return {
+      title: title ? title.replace(/^["']|["']$/g, "").slice(0, 60) : undefined,
+      usage: data.usageMetadata
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
+  const requestId = crypto.randomUUID().slice(0, 8);
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+
   // 1. Auth guard: fail closed when COOK_CHAT_API_KEY is configured (or missing in production)
   const expectedKey = process.env.COOK_CHAT_API_KEY;
   if (!expectedKey) {
     if (process.env.NODE_ENV === "production") {
+      console.error("[COOK_CHAT_ERROR]", JSON.stringify({ requestId, ip, reason: "COOK_CHAT_API_KEY missing" }));
       return NextResponse.json(
         { error: "Server misconfiguration: COOK_CHAT_API_KEY is not set" },
         { status: 500 }
@@ -776,10 +792,7 @@ export async function POST(req: NextRequest) {
   } else {
     const providedKey = req.headers.get("x-cook-app-key");
     if (!providedKey || providedKey !== expectedKey) {
-      console.warn("Cook chat 401: invalid x-cook-app-key", {
-        hasKey: Boolean(providedKey),
-        len: providedKey?.length ?? 0,
-      });
+      console.warn("[COOK_CHAT_REJECTED]", JSON.stringify({ requestId, ip, status: 401, reason: "invalid x-cook-app-key", hasKey: Boolean(providedKey) }));
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
   }
@@ -900,11 +913,20 @@ export async function POST(req: NextRequest) {
   let pendingToolTurn: PendingToolTurn | null = null;
   let replyText = "";
 
+  const toolsCalled: string[] = [];
+  const finishReasons: string[] = [];
+  let hopsExecuted = 0;
+  let promptTokens = 0;
+  let candidatesTokens = 0;
+  let thoughtsTokens = 0;
+  let totalTokens = 0;
+
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
 
     let disableToolsOnRetry = false;
     for (let hop = 0; hop < 4; hop++) {
+      hopsExecuted = hop + 1;
       const isFinalSynthesisHop = hop === 3 || disableToolsOnRetry;
       const geminiRes = await fetch(endpoint, {
         method: "POST",
@@ -928,6 +950,20 @@ export async function POST(req: NextRequest) {
 
       if (!geminiRes.ok) {
         const errText = await geminiRes.text();
+        console.error(
+          "[COOK_CHAT_GEMINI_ERROR]",
+          JSON.stringify({
+            requestId,
+            ip,
+            deviceSub: sigCheck.deviceSub,
+            model,
+            agentRound: body.agentRound ?? 0,
+            hop,
+            status: geminiRes.status,
+            durationMs: Date.now() - startedAt,
+            detail: errText.slice(0, 200)
+          })
+        );
         return NextResponse.json(
           { error: `Gemini API error (${geminiRes.status})`, detail: errText.slice(0, 400) },
           { status: geminiRes.status }
@@ -935,6 +971,7 @@ export async function POST(req: NextRequest) {
       }
 
       const geminiJson = (await geminiRes.json()) as {
+        usageMetadata?: GeminiUsageMetadata;
         candidates?: Array<{
           finishReason?: string;
           content?: {
@@ -948,7 +985,17 @@ export async function POST(req: NextRequest) {
         }>;
       };
 
+      if (geminiJson.usageMetadata) {
+        promptTokens += geminiJson.usageMetadata.promptTokenCount ?? 0;
+        candidatesTokens += geminiJson.usageMetadata.candidatesTokenCount ?? 0;
+        thoughtsTokens += geminiJson.usageMetadata.thoughtsTokenCount ?? 0;
+        totalTokens += geminiJson.usageMetadata.totalTokenCount ?? 0;
+      }
+
       const candidate = geminiJson.candidates?.[0];
+      if (candidate?.finishReason) {
+        finishReasons.push(candidate.finishReason);
+      }
       const modelParts = candidate?.content?.parts ?? [];
       const textChunks = modelParts
         .filter((p) => !p.thought && typeof p.text === "string" && p.text.trim().length > 0)
@@ -988,6 +1035,7 @@ export async function POST(req: NextRequest) {
 
       const functionResponseParts: Array<Record<string, unknown>> = [];
       for (const fc of functionCalls) {
+        toolsCalled.push(fc.name);
         const args = fc.args ?? {};
         if (fc.name === "lookup_foodrepo_price") {
           const query = String(args.query ?? "");
@@ -1311,7 +1359,14 @@ export async function POST(req: NextRequest) {
     if (body.generateTitle && !isAgentContinuation) {
       const firstUserMsg = body.messages.find((m) => m.role === "user")?.text;
       if (firstUserMsg) {
-        threadTitle = await generateShortTitle(geminiApiKey, firstUserMsg);
+        const titleRes = await generateShortTitle(geminiApiKey, firstUserMsg);
+        threadTitle = titleRes.title;
+        if (titleRes.usage) {
+          promptTokens += titleRes.usage.promptTokenCount ?? 0;
+          candidatesTokens += titleRes.usage.candidatesTokenCount ?? 0;
+          thoughtsTokens += titleRes.usage.thoughtsTokenCount ?? 0;
+          totalTokens += titleRes.usage.totalTokenCount ?? 0;
+        }
       }
     }
 
@@ -1321,6 +1376,28 @@ export async function POST(req: NextRequest) {
         : richCards.length > 0
           ? `Updated — see ${richCards.map((c) => `**${c.title}**`).join(", ")} below.`
           : "I couldn't generate a response for that just now — please try phrasing it again.";
+
+    console.info(
+      "[COOK_CHAT_USAGE]",
+      JSON.stringify({
+        requestId,
+        ip,
+        deviceSub: sigCheck.deviceSub,
+        model,
+        agentRound: body.agentRound ?? 0,
+        hopsExecuted,
+        toolsCalled,
+        clientStepTypes: clientSteps.map((s) => s.stepType),
+        finishReasons,
+        promptTokens,
+        candidatesTokens,
+        thoughtsTokens,
+        totalTokens,
+        continueAgentLoop: clientSteps.length > 0,
+        richCardCount: richCards.length,
+        durationMs: Date.now() - startedAt
+      })
+    );
 
     return NextResponse.json({
       reply: replyText || fallbackReply,
@@ -1334,6 +1411,16 @@ export async function POST(req: NextRequest) {
       pendingToolTurn
     });
   } catch (err) {
+    console.error(
+      "[COOK_CHAT_ERROR]",
+      JSON.stringify({
+        requestId,
+        ip,
+        deviceSub: sigCheck.deviceSub,
+        error: err instanceof Error ? err.message : "Cook chat failed",
+        durationMs: Date.now() - startedAt
+      })
+    );
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Cook chat failed" },
       { status: 500 }
