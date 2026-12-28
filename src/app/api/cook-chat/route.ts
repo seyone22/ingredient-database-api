@@ -64,6 +64,17 @@ interface CookChatShoppingList {
   items: CookChatShoppingListItem[];
 }
 
+interface ContinuationTurn {
+  modelParts: Array<Record<string, unknown>>;
+  functionResponseParts: Array<Record<string, unknown>>;
+}
+
+interface PendingToolTurn {
+  priorTurns: ContinuationTurn[];
+  modelParts: Array<Record<string, unknown>>;
+  resolvedServerResponses: Array<Record<string, unknown>>;
+}
+
 interface CookChatRequest {
   model?: string;
   messages: CookChatMessage[];
@@ -77,6 +88,7 @@ interface CookChatRequest {
   };
   generateTitle?: boolean;
   agentRound?: number;
+  continuationTurns?: ContinuationTurn[];
 }
 
 interface RichCardItem {
@@ -145,6 +157,7 @@ interface PendingAppAction {
 
 interface ClientStepPayload {
   stepType: "READ_RECIPE" | "ENRICH_AND_VERIFY_PRICING" | "DEDUPE_INGREDIENTS";
+  toolName: string;
   recipeId?: string | null;
   recipeName?: string | null;
 }
@@ -816,11 +829,22 @@ export async function POST(req: NextRequest) {
       };
     });
 
+  for (const turn of (body.continuationTurns ?? []).slice(-12)) {
+    if (Array.isArray(turn.modelParts) && turn.modelParts.length > 0) {
+      contents.push({ role: "model", parts: turn.modelParts });
+    }
+    if (Array.isArray(turn.functionResponseParts) && turn.functionResponseParts.length > 0) {
+      contents.push({ role: "user", parts: turn.functionResponseParts });
+    }
+  }
+
   const newMemories: SavedMemoryAction[] = [];
   const suggestedTimers: SuggestedTimerAction[] = [];
   const richCards: RichCardPayload[] = [];
   const pendingActions: PendingAppAction[] = [];
   const clientSteps: ClientStepPayload[] = [];
+  const inFlightToolTurns: ContinuationTurn[] = [];
+  let pendingToolTurn: PendingToolTurn | null = null;
   let replyText = "";
 
   try {
@@ -922,38 +946,23 @@ export async function POST(req: NextRequest) {
           const recipeName = args.recipeName ? sanitizeTextForPrompt(String(args.recipeName), 120) : null;
           clientSteps.push({
             stepType: "READ_RECIPE",
+            toolName: fc.name,
             recipeId,
             recipeName
-          });
-          functionResponseParts.push({
-            functionResponse: {
-              name: fc.name,
-              response: { queuedOnDevice: true, stepType: "READ_RECIPE", recipeId, recipeName }
-            }
           });
         } else if (fc.name === "enrich_and_verify_recipe_pricing") {
           const recipeId = args.recipeId ? String(args.recipeId) : null;
           const recipeName = args.recipeName ? sanitizeTextForPrompt(String(args.recipeName), 120) : null;
           clientSteps.push({
             stepType: "ENRICH_AND_VERIFY_PRICING",
+            toolName: fc.name,
             recipeId,
             recipeName
           });
-          functionResponseParts.push({
-            functionResponse: {
-              name: fc.name,
-              response: { queuedOnDevice: true, stepType: "ENRICH_AND_VERIFY_PRICING", recipeId, recipeName }
-            }
-          });
         } else if (fc.name === "deduplicate_ingredients") {
           clientSteps.push({
-            stepType: "DEDUPE_INGREDIENTS"
-          });
-          functionResponseParts.push({
-            functionResponse: {
-              name: fc.name,
-              response: { queuedOnDevice: true, stepType: "DEDUPE_INGREDIENTS" }
-            }
+            stepType: "DEDUPE_INGREDIENTS",
+            toolName: fc.name
           });
         } else if (fc.name === "save_kitchen_memory") {
           const category = sanitizeTextForPrompt(String(args.category ?? "PREFERENCE"), 32) || "PREFERENCE";
@@ -1193,16 +1202,26 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      if (clientSteps.length > 0) {
+        // Yield native modelParts + any server-resolved responses back to Android so
+        // device tool results are appended as real Gemini functionResponse parts.
+        pendingToolTurn = {
+          priorTurns: inFlightToolTurns,
+          modelParts: modelParts as Array<Record<string, unknown>>,
+          resolvedServerResponses: functionResponseParts
+        };
+        break;
+      }
+
+      inFlightToolTurns.push({
+        modelParts: modelParts as Array<Record<string, unknown>>,
+        functionResponseParts
+      });
+
       contents.push({
         role: "user",
         parts: functionResponseParts
       });
-
-      if (clientSteps.length > 0) {
-        // Yield back to the Android client so it can execute Room/FoodRepo steps locally
-        // and resume with [DEVICE_TOOL_RESULTS] on the next agentRound.
-        break;
-      }
     }
 
     let threadTitle: string | undefined;
@@ -1228,7 +1247,8 @@ export async function POST(req: NextRequest) {
       richCards,
       pendingActions,
       continueAgentLoop: clientSteps.length > 0,
-      clientSteps
+      clientSteps,
+      pendingToolTurn
     });
   } catch (err) {
     return NextResponse.json(
