@@ -693,14 +693,15 @@ export async function POST(req: NextRequest) {
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
 
-    for (let hop = 0; hop < 3; hop++) {
+    for (let hop = 0; hop < 4; hop++) {
+      const isFinalSynthesisHop = hop === 3;
       const geminiRes = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents,
-          tools: TOOL_DECLARATIONS,
+          ...(isFinalSynthesisHop ? {} : { tools: TOOL_DECLARATIONS }),
           safetySettings: [
             { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
             { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
@@ -709,7 +710,7 @@ export async function POST(req: NextRequest) {
           ],
           generationConfig: {
             temperature: 0.5,
-            maxOutputTokens: 2048
+            maxOutputTokens: 8192
           }
         })
       });
@@ -724,18 +725,23 @@ export async function POST(req: NextRequest) {
 
       const geminiJson = (await geminiRes.json()) as {
         candidates?: Array<{
+          finishReason?: string;
           content?: {
             role?: string;
             parts?: Array<{
               text?: string;
+              thought?: boolean;
               functionCall?: { name: string; args?: Record<string, unknown> };
             }>;
           };
         }>;
       };
 
-      const modelParts = geminiJson.candidates?.[0]?.content?.parts ?? [];
-      const textChunks = modelParts.map((p) => p.text).filter(Boolean) as string[];
+      const candidate = geminiJson.candidates?.[0];
+      const modelParts = candidate?.content?.parts ?? [];
+      const textChunks = modelParts
+        .filter((p) => !p.thought && typeof p.text === "string" && p.text.trim().length > 0)
+        .map((p) => p.text as string);
       if (textChunks.length > 0) {
         replyText = textChunks.join("\n").trim();
       }
@@ -744,7 +750,16 @@ export async function POST(req: NextRequest) {
         .map((p) => p.functionCall)
         .filter((fc): fc is { name: string; args?: Record<string, unknown> } => Boolean(fc));
 
-      if (functionCalls.length === 0) {
+      if (textChunks.length === 0 && functionCalls.length === 0) {
+        console.warn("Cook chat empty Gemini response:", {
+          hop,
+          finishReason: candidate?.finishReason ?? "NONE",
+          partCount: modelParts.length,
+          partKeys: modelParts.map((p) => Object.keys(p))
+        });
+      }
+
+      if (functionCalls.length === 0 || isFinalSynthesisHop) {
         break;
       }
 
@@ -1015,8 +1030,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const fallbackReply =
+      richCards.length > 0
+        ? `Updated — see ${richCards.map((c) => `**${c.title}**`).join(", ")} below.`
+        : "I couldn't generate a response for that just now — please try phrasing it again.";
+
     return NextResponse.json({
-      reply: replyText || "Done!",
+      reply: replyText || fallbackReply,
       threadTitle,
       newMemories,
       suggestedTimers,
