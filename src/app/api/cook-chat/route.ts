@@ -72,8 +72,74 @@ interface CookChatRequest {
     recipe?: CookChatRecipe | null;
     shoppingList?: CookChatShoppingList | null;
     libraryIndex?: string[];
+    libraryRecipes?: Array<{ id: string; name: string; servingSize?: number }>;
+    shoppingLists?: Array<{ id: number; name: string; itemCount?: number; completed?: boolean }>;
   };
   generateTitle?: boolean;
+}
+
+interface RichCardItem {
+  name: string;
+  quantity?: number;
+  unit?: string;
+  section?: string | null;
+  notes?: string | null;
+  store?: string | null;
+  packsToBuy?: number | null;
+  packPrice?: number | null;
+  checked?: boolean;
+}
+
+interface DirectoryEntry {
+  id: string;
+  name: string;
+  meta?: string | null;
+  kind: "recipe" | "shopping_list";
+}
+
+interface RichCardPayload {
+  id: string;
+  type: "recipe" | "shopping_list" | "checklist" | "directory" | "delete_confirm";
+  title: string;
+  subtitle?: string | null;
+  recipeId?: string | null;
+  shoppingListId?: number | null;
+  prepTime?: number | null;
+  cookTime?: number | null;
+  servingSize?: number | null;
+  items?: RichCardItem[];
+  steps?: string[];
+  directoryEntries?: DirectoryEntry[];
+  actionStatus?: string | null;
+}
+
+interface PendingAppAction {
+  actionType: "CREATE_RECIPE" | "UPDATE_RECIPE" | "CREATE_SHOPPING_LIST" | "UPDATE_SHOPPING_LIST";
+  cardId: string;
+  recipeId?: string | null;
+  shoppingListId?: number | null;
+  mode?: "replace" | "append";
+  name: string;
+  description?: string | null;
+  prepTime?: number;
+  cookTime?: number;
+  servingSize?: number;
+  ingredients?: Array<{
+    name: string;
+    quantity: number;
+    unit: string;
+    section?: string | null;
+    notes?: string | null;
+  }>;
+  instructions?: string[];
+  shoppingItems?: Array<{
+    name: string;
+    quantity: number;
+    unit: string;
+    store?: string | null;
+    packsToBuy?: number | null;
+    packPrice?: number | null;
+  }>;
 }
 
 interface SavedMemoryAction {
@@ -102,7 +168,8 @@ function buildSystemInstruction(grounding?: CookChatRequest["grounding"]): strin
     "When the user shares a photo of a pan, dough, custard, or bake, inspect it carefully for visual cues (texture, browning, scorching, thickness, emulsion) and give clear, actionable next steps.",
     "Memory: Whenever the user states a durable culinary fact, preference, equipment detail, substitution rule, or recipe adjustment (e.g., 'remember that...', 'my oven runs hot', '700g apples was too much'), call the `save_kitchen_memory` tool so it is remembered permanently.",
     "Timers: When you recommend a specific wait, chill, simmer, or bake duration, call `suggest_timer` so the user gets a one-tap timer chip.",
-    "Live Prices: When the user asks about current supermarket prices or pack sizes in Sri Lanka, call `lookup_foodrepo_price` to fetch real empirical data from FoodRepo. Never invent prices."
+    "Live Prices: When the user asks about current supermarket prices or pack sizes in Sri Lanka, call `lookup_foodrepo_price` to fetch real empirical data from FoodRepo. Never invent prices.",
+    "Recipes & Shopping Lists (CRUD + Rich Cards): You CAN list, create, modify, and delete recipes and shopping lists directly in the app! Use `list_recipes`, `list_shopping_lists`, `save_recipe`, `delete_recipe`, `save_shopping_list`, `delete_shopping_list`, and `present_checklist` so the user gets rich interactive cards in chat. When modifying a grounded recipe or list, preserve unchanged items unless asked to replace them."
   ];
 
   const memories = (grounding?.memories ?? []).slice(0, MAX_MEMORIES_COUNT);
@@ -160,15 +227,33 @@ function buildSystemInstruction(grounding?: CookChatRequest["grounding"]): strin
     parts.push("</shopping_list>");
   }
 
-  const lib = grounding?.libraryIndex ?? [];
-  if (!recipe && lib.length > 0) {
-    const safeLib = lib
-      .slice(0, MAX_LIBRARY_INDEX_COUNT)
-      .map((t) => sanitizeTextForPrompt(t, MAX_LIBRARY_TITLE_CHARS))
-      .filter(Boolean);
-    if (safeLib.length > 0) {
-      parts.push(`\n<saved_recipe_library>\n${safeLib.join(", ")}\n</saved_recipe_library>`);
+  const libRecipes = grounding?.libraryRecipes ?? [];
+  if (libRecipes.length > 0) {
+    const lines = libRecipes.slice(0, MAX_LIBRARY_INDEX_COUNT).map((r) => {
+      const servings = r.servingSize ? ` (${r.servingSize} servings)` : "";
+      return `- ${sanitizeTextForPrompt(r.name, MAX_LIBRARY_TITLE_CHARS)} [id:${sanitizeTextForPrompt(r.id, 64)}]${servings}`;
+    });
+    parts.push(`\n<saved_recipe_library>\n${lines.join("\n")}\n</saved_recipe_library>`);
+  } else {
+    const lib = grounding?.libraryIndex ?? [];
+    if (!recipe && lib.length > 0) {
+      const safeLib = lib
+        .slice(0, MAX_LIBRARY_INDEX_COUNT)
+        .map((t) => sanitizeTextForPrompt(t, MAX_LIBRARY_TITLE_CHARS))
+        .filter(Boolean);
+      if (safeLib.length > 0) {
+        parts.push(`\n<saved_recipe_library>\n${safeLib.join(", ")}\n</saved_recipe_library>`);
+      }
     }
+  }
+
+  const savedLists = grounding?.shoppingLists ?? [];
+  if (savedLists.length > 0) {
+    const lines = savedLists.slice(0, 40).map((l) => {
+      const count = l.itemCount != null ? ` (${l.itemCount} items)` : "";
+      return `- ${sanitizeTextForPrompt(l.name, 80)} [listId:${l.id}]${count}`;
+    });
+    parts.push(`\n<saved_shopping_lists>\n${lines.join("\n")}\n</saved_shopping_lists>`);
   }
 
   return parts.join("\n");
@@ -233,6 +318,159 @@ const TOOL_DECLARATIONS = [
             }
           },
           required: ["seconds", "label"]
+        }
+      },
+      {
+        name: "list_recipes",
+        description: "Show a rich interactive directory card of the user's saved recipes in chat.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            filter: {
+              type: "STRING",
+              description: "Optional keyword filter for recipe names"
+            }
+          }
+        }
+      },
+      {
+        name: "list_shopping_lists",
+        description: "Show a rich interactive directory card of the user's saved shopping lists in chat.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            filter: {
+              type: "STRING",
+              description: "Optional keyword filter for list names"
+            }
+          }
+        }
+      },
+      {
+        name: "save_recipe",
+        description:
+          "Create a new recipe or update an existing recipe in the user's Saved Recipe Library and render a rich interactive Recipe Card in chat.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            recipeId: {
+              type: "STRING",
+              description: "Existing recipe UUID to update; omit to create a new recipe"
+            },
+            name: { type: "STRING", description: "Recipe title" },
+            description: { type: "STRING", description: "Short summary of the dish" },
+            prepTime: { type: "INTEGER", description: "Prep time in minutes" },
+            cookTime: { type: "INTEGER", description: "Cook/bake time in minutes" },
+            servingSize: { type: "INTEGER", description: "Number of servings" },
+            ingredients: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  name: { type: "STRING" },
+                  quantity: { type: "NUMBER" },
+                  unit: { type: "STRING" },
+                  section: { type: "STRING" },
+                  notes: { type: "STRING" }
+                },
+                required: ["name", "quantity", "unit"]
+              }
+            },
+            instructions: {
+              type: "ARRAY",
+              items: { type: "STRING" },
+              description: "Ordered step-by-step instructions"
+            }
+          },
+          required: ["name", "ingredients", "instructions"]
+        }
+      },
+      {
+        name: "delete_recipe",
+        description:
+          "Request confirmation from the user via an interactive card in chat to delete a saved recipe.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            recipeId: { type: "STRING", description: "UUID of the recipe to delete" },
+            recipeName: { type: "STRING", description: "Name of the recipe to delete" }
+          },
+          required: ["recipeId", "recipeName"]
+        }
+      },
+      {
+        name: "save_shopping_list",
+        description:
+          "Create a new shopping list or modify an existing shopping list in the app and render an interactive Shopping List Card in chat.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            listId: {
+              type: "INTEGER",
+              description: "Existing shopping list ID to update; omit to create a new list"
+            },
+            mode: {
+              type: "STRING",
+              enum: ["replace", "append"],
+              description: "For updates: 'append' adds items to existing list, 'replace' replaces items"
+            },
+            name: { type: "STRING", description: "Shopping list name" },
+            items: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  name: { type: "STRING" },
+                  quantity: { type: "NUMBER" },
+                  unit: { type: "STRING" },
+                  store: { type: "STRING" },
+                  packsToBuy: { type: "INTEGER" },
+                  packPrice: { type: "NUMBER" }
+                },
+                required: ["name", "quantity", "unit"]
+              }
+            }
+          },
+          required: ["name", "items"]
+        }
+      },
+      {
+        name: "delete_shopping_list",
+        description:
+          "Request confirmation from the user via an interactive card in chat to delete a shopping list.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            listId: { type: "INTEGER", description: "ID of the shopping list to delete" },
+            listName: { type: "STRING", description: "Name of the shopping list to delete" }
+          },
+          required: ["listId", "listName"]
+        }
+      },
+      {
+        name: "present_checklist",
+        description:
+          "Render an interactive tap-to-check checklist card in chat (e.g., mise-en-place, sub-recipe prep, or bake-day timeline).",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            title: { type: "STRING", description: "Checklist title" },
+            subtitle: { type: "STRING", description: "Optional subtitle" },
+            items: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  name: { type: "STRING" },
+                  quantity: { type: "NUMBER" },
+                  unit: { type: "STRING" },
+                  notes: { type: "STRING" }
+                },
+                required: ["name"]
+              }
+            }
+          },
+          required: ["title", "items"]
         }
       }
     ]
@@ -448,6 +686,8 @@ export async function POST(req: NextRequest) {
 
   const newMemories: SavedMemoryAction[] = [];
   const suggestedTimers: SuggestedTimerAction[] = [];
+  const richCards: RichCardPayload[] = [];
+  const pendingActions: PendingAppAction[] = [];
   let replyText = "";
 
   try {
@@ -558,6 +798,206 @@ export async function POST(req: NextRequest) {
               }
             }
           });
+        } else if (fc.name === "list_recipes") {
+          const filter = String(args.filter ?? "").trim().toLowerCase();
+          const allRecipes = body.grounding?.libraryRecipes ?? [];
+          const matched = filter
+            ? allRecipes.filter((r) => r.name.toLowerCase().includes(filter))
+            : allRecipes;
+          richCards.push({
+            id: `card_${Date.now()}_${richCards.length}`,
+            type: "directory",
+            title: "Saved Recipes",
+            subtitle: `${matched.length} recipe${matched.length === 1 ? "" : "s"}`,
+            directoryEntries: matched.map((r) => ({
+              id: r.id,
+              name: r.name,
+              meta: r.servingSize ? `${r.servingSize} servings` : null,
+              kind: "recipe"
+            }))
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { count: matched.length, recipes: matched }
+            }
+          });
+        } else if (fc.name === "list_shopping_lists") {
+          const filter = String(args.filter ?? "").trim().toLowerCase();
+          const allLists = body.grounding?.shoppingLists ?? [];
+          const matched = filter
+            ? allLists.filter((l) => l.name.toLowerCase().includes(filter))
+            : allLists;
+          richCards.push({
+            id: `card_${Date.now()}_${richCards.length}`,
+            type: "directory",
+            title: "Shopping Lists",
+            subtitle: `${matched.length} list${matched.length === 1 ? "" : "s"}`,
+            directoryEntries: matched.map((l) => ({
+              id: String(l.id),
+              name: l.name,
+              meta: l.itemCount != null ? `${l.itemCount} items` : null,
+              kind: "shopping_list"
+            }))
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { count: matched.length, shoppingLists: matched }
+            }
+          });
+        } else if (fc.name === "save_recipe") {
+          const cardId = `card_${Date.now()}_${richCards.length}`;
+          const recipeId = args.recipeId ? String(args.recipeId) : null;
+          const name = sanitizeTextForPrompt(String(args.name ?? "Untitled Recipe"), 120) || "Untitled Recipe";
+          const description = args.description ? sanitizeTextForPrompt(String(args.description), 300) : null;
+          const prepTime = Math.max(0, Number(args.prepTime ?? 15));
+          const cookTime = Math.max(0, Number(args.cookTime ?? 30));
+          const servingSize = Math.max(1, Number(args.servingSize ?? 4));
+          const rawIngs = Array.isArray(args.ingredients) ? args.ingredients : [];
+          const ingredients = rawIngs.slice(0, 80).map((raw: Record<string, unknown>) => ({
+            name: sanitizeTextForPrompt(String(raw.name ?? "Ingredient"), 80),
+            quantity: Number(raw.quantity ?? 1) || 1,
+            unit: sanitizeTextForPrompt(String(raw.unit ?? "pcs"), 24) || "pcs",
+            section: raw.section ? sanitizeTextForPrompt(String(raw.section), 60) : null,
+            notes: raw.notes ? sanitizeTextForPrompt(String(raw.notes), 100) : null
+          }));
+          const rawSteps = Array.isArray(args.instructions) ? args.instructions : [];
+          const instructions = rawSteps
+            .slice(0, 50)
+            .map((s: unknown) => sanitizeTextForPrompt(String(s ?? ""), 400))
+            .filter(Boolean);
+
+          const isUpdate = Boolean(recipeId);
+          pendingActions.push({
+            actionType: isUpdate ? "UPDATE_RECIPE" : "CREATE_RECIPE",
+            cardId,
+            recipeId,
+            name,
+            description,
+            prepTime,
+            cookTime,
+            servingSize,
+            ingredients,
+            instructions
+          });
+          richCards.push({
+            id: cardId,
+            type: "recipe",
+            title: name,
+            subtitle: description,
+            recipeId,
+            prepTime,
+            cookTime,
+            servingSize,
+            items: ingredients.map((i) => ({ ...i, checked: false })),
+            steps: instructions,
+            actionStatus: isUpdate ? "UPDATED" : "SAVED"
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { ok: true, action: isUpdate ? "updated" : "created", name, ingredientCount: ingredients.length }
+            }
+          });
+        } else if (fc.name === "delete_recipe") {
+          const cardId = `card_${Date.now()}_${richCards.length}`;
+          const recipeId = String(args.recipeId ?? "");
+          const recipeName = sanitizeTextForPrompt(String(args.recipeName ?? "Recipe"), 120);
+          richCards.push({
+            id: cardId,
+            type: "delete_confirm",
+            title: `Delete "${recipeName}"?`,
+            subtitle: "This will permanently remove the recipe from your library.",
+            recipeId,
+            actionStatus: "PENDING_DELETE"
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { awaitingConfirmation: true, recipeId, recipeName }
+            }
+          });
+        } else if (fc.name === "save_shopping_list") {
+          const cardId = `card_${Date.now()}_${richCards.length}`;
+          const listId = args.listId != null ? Number(args.listId) : null;
+          const mode = args.mode === "append" ? "append" : "replace";
+          const name = sanitizeTextForPrompt(String(args.name ?? "Shopping List"), 120) || "Shopping List";
+          const rawItems = Array.isArray(args.items) ? args.items : [];
+          const shoppingItems = rawItems.slice(0, 80).map((raw: Record<string, unknown>) => ({
+            name: sanitizeTextForPrompt(String(raw.name ?? "Item"), 80),
+            quantity: Number(raw.quantity ?? 1) || 1,
+            unit: sanitizeTextForPrompt(String(raw.unit ?? "pcs"), 24) || "pcs",
+            store: raw.store ? sanitizeTextForPrompt(String(raw.store), 40) : null,
+            packsToBuy: raw.packsToBuy != null ? Number(raw.packsToBuy) : null,
+            packPrice: raw.packPrice != null ? Number(raw.packPrice) : null
+          }));
+          const isUpdate = listId != null && Number.isFinite(listId);
+          pendingActions.push({
+            actionType: isUpdate ? "UPDATE_SHOPPING_LIST" : "CREATE_SHOPPING_LIST",
+            cardId,
+            shoppingListId: isUpdate ? listId : null,
+            mode,
+            name,
+            shoppingItems
+          });
+          richCards.push({
+            id: cardId,
+            type: "shopping_list",
+            title: name,
+            subtitle: `${shoppingItems.length} item${shoppingItems.length === 1 ? "" : "s"}`,
+            shoppingListId: isUpdate ? listId : null,
+            items: shoppingItems.map((i) => ({ ...i, checked: false })),
+            actionStatus: isUpdate ? "UPDATED" : "SAVED"
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { ok: true, action: isUpdate ? "updated" : "created", name, itemCount: shoppingItems.length }
+            }
+          });
+        } else if (fc.name === "delete_shopping_list") {
+          const cardId = `card_${Date.now()}_${richCards.length}`;
+          const listId = Number(args.listId ?? 0);
+          const listName = sanitizeTextForPrompt(String(args.listName ?? "Shopping List"), 120);
+          richCards.push({
+            id: cardId,
+            type: "delete_confirm",
+            title: `Delete "${listName}"?`,
+            subtitle: "This will permanently remove the shopping list and its items.",
+            shoppingListId: listId,
+            actionStatus: "PENDING_DELETE"
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { awaitingConfirmation: true, listId, listName }
+            }
+          });
+        } else if (fc.name === "present_checklist") {
+          const title = sanitizeTextForPrompt(String(args.title ?? "Kitchen Checklist"), 120);
+          const subtitle = args.subtitle ? sanitizeTextForPrompt(String(args.subtitle), 200) : null;
+          const rawItems = Array.isArray(args.items) ? args.items : [];
+          const items = rawItems.slice(0, 50).map((raw: Record<string, unknown>) => ({
+            name: sanitizeTextForPrompt(String(raw.name ?? ""), 120),
+            quantity: raw.quantity != null ? Number(raw.quantity) : undefined,
+            unit: raw.unit ? sanitizeTextForPrompt(String(raw.unit), 24) : undefined,
+            notes: raw.notes ? sanitizeTextForPrompt(String(raw.notes), 120) : null,
+            checked: false
+          }));
+          richCards.push({
+            id: `card_${Date.now()}_${richCards.length}`,
+            type: "checklist",
+            title,
+            subtitle,
+            items
+          });
+          functionResponseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { rendered: true, title, itemCount: items.length }
+            }
+          });
         }
       }
 
@@ -579,7 +1019,9 @@ export async function POST(req: NextRequest) {
       reply: replyText || "Done!",
       threadTitle,
       newMemories,
-      suggestedTimers
+      suggestedTimers,
+      richCards,
+      pendingActions
     });
   } catch (err) {
     return NextResponse.json(
