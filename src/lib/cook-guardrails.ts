@@ -20,7 +20,7 @@ export interface ScopeCheckResult {
 }
 
 export const MAX_RAW_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
-export const MAX_USER_MESSAGE_CHARS = 2000;
+export const MAX_USER_MESSAGE_CHARS = 8000;
 export const MAX_MEMORIES_COUNT = 50;
 export const MAX_MEMORY_CHARS = 250;
 export const MAX_LIBRARY_INDEX_COUNT = 40;
