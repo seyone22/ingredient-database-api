@@ -441,11 +441,7 @@ const TOOL_DECLARATIONS = [
       {
         name: "deduplicate_ingredients",
         description:
-          "Run the app's local ingredient deduplication across the user's Ingredient Library to merge duplicate entries (e.g. 'eggs' and 'large eggs').",
-        parameters: {
-          type: "OBJECT",
-          properties: {}
-        }
+          "Run the app's local ingredient deduplication across the user's Ingredient Library to merge duplicate entries (e.g. 'eggs' and 'large eggs')."
       },
       {
         name: "audit_ingredient_mappings",
@@ -907,8 +903,9 @@ export async function POST(req: NextRequest) {
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
 
+    let disableToolsOnRetry = false;
     for (let hop = 0; hop < 4; hop++) {
-      const isFinalSynthesisHop = hop === 3;
+      const isFinalSynthesisHop = hop === 3 || disableToolsOnRetry;
       const geminiRes = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -971,6 +968,12 @@ export async function POST(req: NextRequest) {
           partCount: modelParts.length,
           partKeys: modelParts.map((p) => Object.keys(p))
         });
+        if (hop < 3) {
+          if (candidate?.finishReason === "MALFORMED_FUNCTION_CALL") {
+            disableToolsOnRetry = true;
+          }
+          continue;
+        }
       }
 
       if (functionCalls.length === 0 || isFinalSynthesisHop) {
