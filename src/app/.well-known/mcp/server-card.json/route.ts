@@ -78,6 +78,11 @@ const MCP_SERVER_CARD = {
       description:
         "Analyze a recipe URL, text, or ingredient list to compute per-serving USDA nutrition (%DV), 25+ diet/allergen tags, and live 9-chain Sri Lankan retail pricing in one call.",
     },
+    {
+      name: "lookup_barcode",
+      description:
+        "Look up a packaged food product by EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across FoodRepo's 9-chain Sri Lankan retail database with an isolated Open Food Facts (ODbL-1.0) global fallback.",
+    },
   ],
 };
 
