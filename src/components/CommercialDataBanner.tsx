@@ -1,4 +1,5 @@
-import { Database, Mail } from "lucide-react";
+import { ArrowRight, Database, Mail } from "lucide-react";
+import Link from "next/link";
 
 interface CommercialDataBannerProps {
   context?: string;
@@ -30,13 +31,22 @@ export default function CommercialDataBanner({
         </p>
       </div>
 
-      <a
-        href={`mailto:hi@seyone.dev?subject=${subject}`}
-        className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs sm:text-sm font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors shrink-0"
-      >
-        <Mail className="w-4 h-4" />
-        hi@seyone.dev
-      </a>
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Link
+          href="/data"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-xs sm:text-sm font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
+        >
+          Sample CSV &amp; Plans
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+        <a
+          href={`mailto:hi@seyone.dev?subject=${subject}`}
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs sm:text-sm font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+        >
+          <Mail className="w-4 h-4" />
+          hi@seyone.dev
+        </a>
+      </div>
     </section>
   );
 }

@@ -34,6 +34,7 @@ const LLMS_TXT = `# FoodRepo (food.seyone.dev)
 ## Developer & AI Agent Access
 
 - [API Documentation](https://food.seyone.dev/documentation)
+- [Commercial Data Feeds & Sample CSV](https://food.seyone.dev/data)
 - [MCP Server Documentation](https://food.seyone.dev/documentation/mcp)
 - [Live MCP Endpoint](https://food.seyone.dev/api/mcp)
 - [OpenAPI Specification](https://food.seyone.dev/docs/api/openapi.yaml)
