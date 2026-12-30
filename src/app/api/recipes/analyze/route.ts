@@ -11,7 +11,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const forwardHeaders: Record<string, string> = {};
+  const forwardHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   const auth = request.headers.get("authorization");
   const apiKey = request.headers.get("x-api-key");
   if (auth) forwardHeaders.Authorization = auth;
