@@ -134,10 +134,10 @@ export default async function DataFeedsPage() {
 
           <div className="rounded-xl border border-border bg-card p-5 space-y-1.5">
             <div className="text-2xl font-bold font-mono text-foreground">
-              Normalized
+              35,000+ SKUs
             </div>
             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Canonical LKR/kg, LKR/L &amp; Nutrition
+              10,900+ Verified Ingredients &amp; USDA Data
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed pt-1">
               Every SKU parsed to pack weight/volume, mapped to canonical
@@ -365,7 +365,7 @@ export default async function DataFeedsPage() {
           <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs sm:text-sm text-muted-foreground">
               <strong className="text-foreground">
-                Need full-catalog 23,000+ SKU daily syncs or custom scrapers?
+                Need full-catalog 35,000+ SKU daily syncs or custom scrapers?
               </strong>{" "}
               Email{" "}
               <a

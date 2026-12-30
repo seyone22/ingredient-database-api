@@ -49,6 +49,42 @@ Disallow: /admin
 Disallow: /admin/
 Disallow: /api/
 
+User-Agent: meta-webindexer
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+Allow: /$
+Allow: /prices
+Allow: /stores/
+Allow: /protein
+Allow: /markets
+Allow: /movers
+Allow: /recipes
+Allow: /data
+Allow: /llms.txt
+Disallow: /ingredient/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+Disallow: /*?
+Crawl-delay: 10
+
+User-Agent: Meta-ExternalAgent
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+Allow: /$
+Allow: /prices
+Allow: /stores/
+Allow: /protein
+Allow: /markets
+Allow: /movers
+Allow: /recipes
+Allow: /data
+Allow: /llms.txt
+Disallow: /ingredient/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+Disallow: /*?
+Crawl-delay: 10
+
 Host: https://food.seyone.dev
 Sitemap: https://food.seyone.dev/sitemap.xml
 `;

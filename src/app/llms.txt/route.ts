@@ -27,7 +27,7 @@ const LLMS_TXT = `# FoodRepo (food.seyone.dev)
 
 ## Ingredient & Market URL Patterns
 
-- Individual ingredient pages (1,000+ canonical ingredients): \`https://food.seyone.dev/ingredient/{slug}\` (e.g. \`/ingredient/masoor-dal\`, \`/ingredient/egg\`, \`/ingredient/chicken\`, \`/ingredient/yellowfin-tuna\`, \`/ingredient/lime\`, \`/ingredient/milk-powder\`)
+- Individual ingredient pages (10,900+ canonical ingredients, 35,000+ supermarket SKUs): \`https://food.seyone.dev/ingredient/{slug}\` (e.g. \`/ingredient/masoor-dal\`, \`/ingredient/egg\`, \`/ingredient/chicken\`, \`/ingredient/yellowfin-tuna\`, \`/ingredient/lime\`, \`/ingredient/milk-powder\`)
 - Individual market pages: \`https://food.seyone.dev/markets/{slug}\` (e.g. \`/markets/dambulla-dec\`, \`/markets/narahenpita-dec\`, \`/markets/colombo-district-dcs\`)
 - Category hubs: \`https://food.seyone.dev/prices/{category}\` (vegetables, fruits, meat-fish, dairy, rice-grains, spices)
 
