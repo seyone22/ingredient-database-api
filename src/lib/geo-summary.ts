@@ -307,17 +307,20 @@ export function buildIngredientGeoSummary(params: {
     );
   }
 
+  const nutritionSourceLabel =
+    ingredient?.nutrition?.sourceLabel || "USDA FoodData Central";
+
   if (proteinG !== null && caloriesKcal !== null) {
     sentences.push(
-      `Per 100g, ${displayName} provides ${proteinG}g of protein and ${caloriesKcal} kcal (USDA FoodData Central).`,
+      `Per 100g, ${displayName} provides ${proteinG}g of protein and ${caloriesKcal} kcal (${nutritionSourceLabel}).`,
     );
   } else if (proteinG !== null) {
     sentences.push(
-      `Per 100g, ${displayName} provides ${proteinG}g of protein (USDA FoodData Central).`,
+      `Per 100g, ${displayName} provides ${proteinG}g of protein (${nutritionSourceLabel}).`,
     );
   } else if (caloriesKcal !== null) {
     sentences.push(
-      `Per 100g, ${displayName} provides ${caloriesKcal} kcal (USDA FoodData Central).`,
+      `Per 100g, ${displayName} provides ${caloriesKcal} kcal (${nutritionSourceLabel}).`,
     );
   }
 
@@ -358,7 +361,7 @@ export function buildIngredientGeoSummary(params: {
       name: `How much protein and calories are in ${displayName}?`,
       acceptedAnswer: {
         "@type": "Answer",
-        text: `According to USDA FoodData Central, 100g of ${displayName} contains ${parts.join(" and ")}.`,
+        text: `According to ${nutritionSourceLabel}, 100g of ${displayName} contains ${parts.join(" and ")}.`,
       },
     });
   }

@@ -31,17 +31,43 @@ import {
   Sparkles,
 } from "lucide-react";
 
+type NutritionSource = "usda" | "aseanfoods" | "mri_sl" | "ifct_2017";
+
+const SOURCE_SHORT_LABELS: Record<NutritionSource, string> = {
+  usda: "USDA",
+  aseanfoods: "ASEANFOODS",
+  mri_sl: "MRI Sri Lanka",
+  ifct_2017: "IFCT 2017",
+};
+
+const SOURCE_FULL_LABELS: Record<NutritionSource, string> = {
+  usda: "USDA FoodData Central (SR Legacy)",
+  aseanfoods: "ASEANFOODS Food Composition Database (SEA)",
+  mri_sl: "MRI Sri Lanka Food Composition Table (2nd Ed., 2021)",
+  ifct_2017: "Indian Food Composition Tables (IFCT 2017, ICMR-NIN)",
+};
+
 interface NutritionData {
-  fdcId: number;
+  fdcId?: number | null;
+  regionalNutritionId?: string | null;
+  source?: NutritionSource;
+  sourceLabel?: string;
+  shortLabel?: string;
+  sourceCode?: string;
   description: string;
-  foodCategory?: string;
-  caloriesKcal?: number;
-  proteinG?: number;
-  fatG?: number;
-  carbsG?: number;
-  fiberG?: number;
-  sodiumMg?: number;
-  sugarG?: number;
+  foodCategory?: string | null;
+  caloriesKcal?: number | null;
+  proteinG?: number | null;
+  fatG?: number | null;
+  carbsG?: number | null;
+  fiberG?: number | null;
+  sodiumMg?: number | null;
+  sugarG?: number | null;
+  ediblePortionPct?: number | null;
+  calciumMg?: number | null;
+  ironMg?: number | null;
+  vitaminCMg?: number | null;
+  citation?: string | null;
 }
 
 interface NutritionFactsProps {
@@ -49,6 +75,8 @@ interface NutritionFactsProps {
   ingredientName: string;
   expectedUpdatedAt?: string | number;
   nutrition: NutritionData | null;
+  nutritionProfiles?: Partial<Record<NutritionSource, NutritionData>> | null;
+  availableNutritionSources?: NutritionSource[] | null;
   onLinkSuccess: (
     fdcId: number | null,
     nutritionData: NutritionData | null,
@@ -61,6 +89,8 @@ export default function NutritionFacts({
   ingredientName,
   expectedUpdatedAt,
   nutrition,
+  nutritionProfiles,
+  availableNutritionSources,
   onLinkSuccess,
 }: NutritionFactsProps) {
   const { isAdmin, openLoginModal, adminFetch } = useAdminAuth();
@@ -71,6 +101,24 @@ export default function NutritionFacts({
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const orderedSources: NutritionSource[] =
+    availableNutritionSources && availableNutritionSources.length > 0
+      ? availableNutritionSources
+      : nutrition
+        ? [nutrition.source || "usda"]
+        : [];
+
+  const [selectedSource, setSelectedSource] = useState<NutritionSource>(
+    nutrition?.source || orderedSources[0] || "usda",
+  );
+
+  const activeNutrition: NutritionData | null =
+    (nutritionProfiles && nutritionProfiles[selectedSource]) ||
+    nutrition ||
+    (orderedSources.length > 0 && nutritionProfiles
+      ? nutritionProfiles[orderedSources[0]] || null
+      : null);
 
   // FDA Daily Value guidelines for a standard 2000 kcal diet
   const DAILY_VALUES = {
@@ -160,7 +208,7 @@ export default function NutritionFacts({
       }
 
       onLinkSuccess(
-        food ? food.fdcId : null,
+        food ? (food.fdcId ?? null) : null,
         food,
         data?.ingredient?.updatedAt || data?.updatedAt,
       );
@@ -228,7 +276,7 @@ export default function NutritionFacts({
     };
   };
 
-  if (!nutrition) {
+  if (!activeNutrition) {
     return (
       <Card className="border-dashed border-muted-foreground/30 bg-muted/20">
         <CardContent className="flex flex-col items-center justify-center text-center p-8 space-y-4">
@@ -239,8 +287,8 @@ export default function NutritionFacts({
             <CardTitle className="text-lg">No Nutrition Data Linked</CardTitle>
             <CardDescription className="max-w-md">
               {isAdmin
-                ? "Linking a USDA SR Legacy nutrition profile will enable macronutrient breakdown visualizers and health/allergen warning indicators."
-                : "No USDA standard reference nutrition profile has been linked to this ingredient yet."}
+                ? "Linking a USDA, ASEANFOODS, MRI Sri Lanka, or IFCT 2017 nutrition profile will enable macronutrient breakdown visualizers and dietary indicators."
+                : "No standard reference nutrition profile has been linked to this ingredient yet."}
             </CardDescription>
           </div>
           {isAdmin && (
@@ -249,7 +297,7 @@ export default function NutritionFacts({
               className="flex items-center gap-2 cursor-pointer"
             >
               <LinkIcon className="h-4 w-4" />
-              Link USDA Profile
+              Link Nutrition Profile
             </Button>
           )}
         </CardContent>
@@ -272,19 +320,25 @@ export default function NutritionFacts({
     );
   }
 
-  const dvPercent = (val: number | undefined, max: number) => {
+  const dvPercent = (val: number | null | undefined, max: number) => {
     if (!val) return 0;
     return Math.round((val / max) * 100);
   };
 
-  const ratios = getMacroRatios(nutrition);
-  const badges = getDietaryBadges(nutrition);
+  const activeSourceKey: NutritionSource = activeNutrition.source || "usda";
+  const activeSourceLabel =
+    activeNutrition.citation ||
+    activeNutrition.sourceLabel ||
+    SOURCE_FULL_LABELS[activeSourceKey];
+
+  const ratios = getMacroRatios(activeNutrition);
+  const badges = getDietaryBadges(activeNutrition);
 
   return (
     <Card className="overflow-hidden">
       <CardHeader className="flex flex-col md:flex-row md:items-center justify-between pb-4 space-y-4 md:space-y-0">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="text-xl flex items-center gap-2">
               <Activity className="text-primary h-5 w-5" />
               Nutritional Profile
@@ -292,12 +346,49 @@ export default function NutritionFacts({
             <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
               Per 100g
             </span>
+            {orderedSources.length === 1 && (
+              <Badge variant="outline" className="text-[11px] font-mono">
+                {SOURCE_SHORT_LABELS[orderedSources[0]]}
+              </Badge>
+            )}
           </div>
+          {orderedSources.length > 1 && (
+            <div
+              className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1 border border-border/60"
+              role="tablist"
+              aria-label="Nutrition data sources"
+            >
+              {orderedSources.map((src) => {
+                const isActive = src === activeSourceKey;
+                return (
+                  <button
+                    key={src}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setSelectedSource(src)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-background text-foreground shadow-xs border border-border/80"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {SOURCE_SHORT_LABELS[src]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <p className="text-sm text-muted-foreground">
             Linked:{" "}
             <span className="font-medium text-foreground">
-              {nutrition.description}
+              {activeNutrition.description}
             </span>
+            {activeNutrition.ediblePortionPct != null && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                · Edible portion: {activeNutrition.ediblePortionPct}%
+              </span>
+            )}
           </p>
         </div>
         {isAdmin && (
@@ -334,7 +425,7 @@ export default function NutritionFacts({
               </span>
               <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                 <span className="text-4xl font-extrabold tracking-tight tabular-nums">
-                  {nutrition.caloriesKcal || 0}
+                  {activeNutrition.caloriesKcal || 0}
                 </span>
                 <span className="text-muted-foreground text-sm font-semibold uppercase whitespace-nowrap">
                   kcal / 100g
@@ -404,7 +495,7 @@ export default function NutritionFacts({
                   Carbohydrates
                 </span>
                 <span className="font-extrabold text-amber-600 mt-0.5">
-                  {nutrition.carbsG || 0}g
+                  {activeNutrition.carbsG || 0}g
                 </span>
               </div>
               <div className="flex flex-col items-center justify-center p-2 bg-rose-500/5 rounded-lg border border-rose-500/10">
@@ -412,7 +503,7 @@ export default function NutritionFacts({
                   Total Lipids
                 </span>
                 <span className="font-extrabold text-rose-600 mt-0.5">
-                  {nutrition.fatG || 0}g
+                  {activeNutrition.fatG || 0}g
                 </span>
               </div>
               <div className="flex flex-col items-center justify-center p-2 bg-indigo-500/5 rounded-lg border border-indigo-500/10">
@@ -420,7 +511,7 @@ export default function NutritionFacts({
                   Protein
                 </span>
                 <span className="font-extrabold text-indigo-600 mt-0.5">
-                  {nutrition.proteinG || 0}g
+                  {activeNutrition.proteinG || 0}g
                 </span>
               </div>
             </div>
@@ -434,8 +525,8 @@ export default function NutritionFacts({
                 Database Provenance
               </span>
               <p className="leading-relaxed">
-                Data is sourced from the{" "}
-                <strong>USDA SR Legacy Database (Released April 2018)</strong>.
+                Data is sourced from{" "}
+                <strong>{activeSourceLabel}</strong>.
                 Nutritional counts represent standard reference profiles per
                 100g serving and may vary slightly across retail brands,
                 batches, and culinary preparations.
@@ -455,7 +546,7 @@ export default function NutritionFacts({
             </div>
             <div className="flex justify-between font-black text-xl py-1.5">
               <span>Calories</span>
-              <span className="text-2xl">{nutrition.caloriesKcal || 0}</span>
+              <span className="text-2xl">{activeNutrition.caloriesKcal || 0}</span>
             </div>
             <div className="h-2 bg-foreground my-1" />
 
@@ -465,46 +556,46 @@ export default function NutritionFacts({
 
             <div className="border-b border-foreground py-1 text-sm flex justify-between">
               <span>
-                <strong>Total Fat</strong> {nutrition.fatG || 0}g
+                <strong>Total Fat</strong> {activeNutrition.fatG || 0}g
               </span>
-              <strong>{dvPercent(nutrition.fatG, DAILY_VALUES.fat)}%</strong>
+              <strong>{dvPercent(activeNutrition.fatG, DAILY_VALUES.fat)}%</strong>
             </div>
 
             <div className="border-b border-foreground py-1 text-sm flex justify-between">
               <span>
-                <strong>Sodium</strong> {nutrition.sodiumMg || 0}mg
+                <strong>Sodium</strong> {activeNutrition.sodiumMg || 0}mg
               </span>
               <strong>
-                {dvPercent(nutrition.sodiumMg, DAILY_VALUES.sodium)}%
+                {dvPercent(activeNutrition.sodiumMg, DAILY_VALUES.sodium)}%
               </strong>
             </div>
 
             <div className="border-b border-foreground py-1 text-sm flex justify-between">
               <span>
-                <strong>Total Carbohydrate</strong> {nutrition.carbsG || 0}g
+                <strong>Total Carbohydrate</strong> {activeNutrition.carbsG || 0}g
               </span>
               <strong>
-                {dvPercent(nutrition.carbsG, DAILY_VALUES.carbs)}%
+                {dvPercent(activeNutrition.carbsG, DAILY_VALUES.carbs)}%
               </strong>
             </div>
 
             <div className="border-b border-foreground py-1 pl-4 text-sm flex justify-between text-muted-foreground">
-              <span>Dietary Fiber {nutrition.fiberG || 0}g</span>
+              <span>Dietary Fiber {activeNutrition.fiberG || 0}g</span>
               <strong>
-                {dvPercent(nutrition.fiberG, DAILY_VALUES.fiber)}%
+                {dvPercent(activeNutrition.fiberG, DAILY_VALUES.fiber)}%
               </strong>
             </div>
 
             <div className="border-b border-foreground py-1 pl-4 text-sm">
-              Total Sugars {nutrition.sugarG || 0}g
+              Total Sugars {activeNutrition.sugarG || 0}g
             </div>
 
             <div className="py-1 text-sm flex justify-between">
               <span>
-                <strong>Protein</strong> {nutrition.proteinG || 0}g
+                <strong>Protein</strong> {activeNutrition.proteinG || 0}g
               </span>
               <strong>
-                {dvPercent(nutrition.proteinG, DAILY_VALUES.protein)}%
+                {dvPercent(activeNutrition.proteinG, DAILY_VALUES.protein)}%
               </strong>
             </div>
             <div className="h-1 bg-foreground my-1" />

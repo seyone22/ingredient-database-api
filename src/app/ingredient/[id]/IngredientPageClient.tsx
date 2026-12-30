@@ -831,6 +831,10 @@ export default function IngredientPageClient({
                   ingredientName={ingredient.name}
                   expectedUpdatedAt={ingredient.updatedAt}
                   nutrition={ingredient.nutrition || null}
+                  nutritionProfiles={ingredient.nutritionProfiles || null}
+                  availableNutritionSources={
+                    ingredient.availableNutritionSources || null
+                  }
                   onLinkSuccess={(fdcId, nutritionData, nextUpdatedAt) => {
                     setIngredient((prev: any) => ({
                       ...prev,
