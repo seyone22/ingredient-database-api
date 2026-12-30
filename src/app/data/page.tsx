@@ -12,6 +12,7 @@ import Link from "next/link";
 import type { PriceTodayItem } from "@/app/prices/PricesTableClient";
 import { STORE_CHAINS } from "@/app/stores/[chain]/page";
 import Footer from "@/components/footer/Footer";
+import FreeApiKeyWidget from "@/components/FreeApiKeyWidget";
 import NavBar from "@/components/navbar/NavBar";
 import { Badge } from "@/components/ui/badge";
 import { fetchFromBackendApi } from "@/lib/backend-client";
@@ -236,6 +237,88 @@ export default async function DataFeedsPage() {
                     </td>
                   </tr>
                 )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Free Self-Serve Developer & MCP Key */}
+        <FreeApiKeyWidget />
+
+        {/* Spoonacular & Edamam Comparison */}
+        <section className="space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
+              Built for Developers Tired of Spoonacular &amp; Edamam Limits
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Transparent 1-to-1 request metering, caching allowed, MCP-native
+              discovery, and live multi-chain retail pricing.
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-card overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="py-3 px-4 font-semibold">Feature</th>
+                  <th className="py-3 px-4 font-semibold text-primary">
+                    FoodRepo
+                  </th>
+                  <th className="py-3 px-4 font-semibold">Spoonacular</th>
+                  <th className="py-3 px-4 font-semibold">Edamam</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border text-muted-foreground">
+                <tr>
+                  <td className="py-2.5 px-4 font-medium text-foreground">
+                    Free Tier
+                  </td>
+                  <td className="py-2.5 px-4 text-emerald-600 dark:text-emerald-400 font-medium">
+                    1,000 req/mo (no CC)
+                  </td>
+                  <td className="py-2.5 px-4">50 pts/day (CC required)</td>
+                  <td className="py-2.5 px-4">No permanent free tier</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 font-medium text-foreground">
+                    Response Caching
+                  </td>
+                  <td className="py-2.5 px-4 text-emerald-600 dark:text-emerald-400 font-medium">
+                    Explicitly allowed
+                  </td>
+                  <td className="py-2.5 px-4">Max 1 hour</td>
+                  <td className="py-2.5 px-4">Prohibited on std tiers</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 font-medium text-foreground">
+                    Billing Model
+                  </td>
+                  <td className="py-2.5 px-4 text-emerald-600 dark:text-emerald-400 font-medium">
+                    Flat 1 request = 1 call
+                  </td>
+                  <td className="py-2.5 px-4">Opaque point multipliers</td>
+                  <td className="py-2.5 px-4">Per-endpoint tiers</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 font-medium text-foreground">
+                    Unified Recipe Analyze
+                  </td>
+                  <td className="py-2.5 px-4 text-emerald-600 dark:text-emerald-400 font-medium">
+                    Nutrition + 25+ tags + Live Retail Cost
+                  </td>
+                  <td className="py-2.5 px-4">US synthetic avg only</td>
+                  <td className="py-2.5 px-4">No retail pricing</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 font-medium text-foreground">
+                    MCP / Agent-Native
+                  </td>
+                  <td className="py-2.5 px-4 text-emerald-600 dark:text-emerald-400 font-medium">
+                    Streamable HTTP MCP + 10 tools
+                  </td>
+                  <td className="py-2.5 px-4">None</td>
+                  <td className="py-2.5 px-4">None</td>
+                </tr>
               </tbody>
             </table>
           </div>

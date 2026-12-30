@@ -9,7 +9,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Authorization, Content-Type, Mcp-Method, Mcp-Name, Mcp-Session-Id",
+    "Authorization, X-API-Key, Content-Type, Mcp-Method, Mcp-Name, Mcp-Session-Id",
 };
 
 export async function OPTIONS() {
@@ -51,6 +51,8 @@ export async function POST(req: NextRequest) {
     };
     const auth = req.headers.get("authorization");
     if (auth) headers["authorization"] = auth;
+    const apiKey = req.headers.get("x-api-key");
+    if (apiKey) headers["x-api-key"] = apiKey;
 
     const res = await fetch(`${NESTJS_API_BASE}/mcp`, {
       method: "POST",
@@ -58,15 +60,31 @@ export async function POST(req: NextRequest) {
       body,
     });
 
+    const passthroughHeaders: Record<string, string> = {
+      ...CORS_HEADERS,
+      "X-Caching-Policy": "allowed",
+    };
+    for (const h of [
+      "www-authenticate",
+      "x-ratelimit-limit",
+      "x-ratelimit-remaining",
+      "x-ratelimit-reset",
+    ]) {
+      const val = res.headers.get(h);
+      if (val) passthroughHeaders[h] = val;
+    }
+
+    if (res.status === 204) {
+      return new NextResponse(null, {
+        status: 204,
+        headers: passthroughHeaders,
+      });
+    }
+
     const data = await res.json();
     return NextResponse.json(data, {
       status: res.status,
-      headers: {
-        ...CORS_HEADERS,
-        ...(res.headers.get("www-authenticate")
-          ? { "WWW-Authenticate": res.headers.get("www-authenticate")! }
-          : {}),
-      },
+      headers: passthroughHeaders,
     });
   } catch (err: any) {
     return NextResponse.json(

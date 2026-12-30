@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import CommercialDataBanner from "@/components/CommercialDataBanner";
+import FreeApiKeyWidget from "@/components/FreeApiKeyWidget";
 import NavBar from "@/components/navbar/NavBar";
 import Footer from "@/components/footer/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -960,7 +961,8 @@ export default function DocumentationPage() {
           </div>
         </div>
 
-        <div className="mt-8">
+        <div className="mt-8 space-y-6">
+          <FreeApiKeyWidget />
           <CommercialDataBanner context="API Documentation" />
         </div>
       </main>
