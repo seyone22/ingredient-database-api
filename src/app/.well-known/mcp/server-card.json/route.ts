@@ -68,6 +68,16 @@ const MCP_SERVER_CARD = {
       description:
         "Fetch Sri Lankan wholesale, DCS open-market retail, and historical multi-year time series for an ingredient.",
     },
+    {
+      name: "convert_units",
+      description:
+        "Convert kitchen units (mass, volume, discrete counts) using FoodRepo ingredient density and piece weights.",
+    },
+    {
+      name: "analyze_recipe",
+      description:
+        "Analyze a recipe URL, text, or ingredient list to compute per-serving USDA nutrition (%DV), 25+ diet/allergen tags, and live 9-chain Sri Lankan retail pricing in one call.",
+    },
   ],
 };
 
