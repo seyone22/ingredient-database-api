@@ -992,7 +992,8 @@ export default function IngredientGraphExplorer({
         </div>
       </div>
 
-      {/* Axis Category Chips Bar */}
+      {/* Axis Category Chips Bar (only for Visual Graph & Cluster Matrix) */}
+      {(viewMode === "graph" || viewMode === "matrix") && (
       <div className="px-4 py-2.5 border-b bg-muted/10 flex items-center gap-1.5 overflow-x-auto scrollbar-none text-xs">
         <span className="text-muted-foreground font-semibold uppercase tracking-wider text-[10px] mr-1 shrink-0 flex items-center gap-1">
           <SlidersHorizontal className="h-3 w-3" /> Axis:
@@ -1038,6 +1039,7 @@ export default function IngredientGraphExplorer({
           );
         })}
       </div>
+      )}
 
       {/* MAIN VIEW */}
       {viewMode === "graph" ? (
@@ -1617,10 +1619,11 @@ export default function IngredientGraphExplorer({
             <div>
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <Sparkles className="h-4 w-4 text-primary" />
-                New Ways to Use <span className="capitalize">{ingredientName}</span>
+                <span>New Ways to Use</span>
+                <span className="capitalize">{ingredientName}</span>
               </h3>
               <p className="text-xs text-muted-foreground">
-                Cross-cuisine dishes, local aliases, and unexpected ideas from botanical relatives.
+                Cross-cuisine dishes, local aliases, and uses of its derivatives &amp; varieties.
               </p>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap text-xs">
@@ -1709,25 +1712,32 @@ export default function IngredientGraphExplorer({
 
                 <div className="p-4 rounded-xl border bg-background space-y-2.5">
                   <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    New Ideas from Botanical Relatives ({discoverData.newIdeasFromRelatives.length})
+                    Ideas via Derivatives &amp; Varieties ({discoverData.newIdeasFromRelatives.length})
                   </div>
                   <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                     {discoverData.newIdeasFromRelatives.length === 0 ? (
-                      <span className="text-xs text-muted-foreground">No additional relative ideas found.</span>
+                      <span className="text-xs text-muted-foreground">No additional derivative or variety ideas found.</span>
                     ) : (
                       discoverData.newIdeasFromRelatives.map((idea) => (
                         <div
                           key={`${idea.term}-${idea.viaIngredient.id}`}
-                          className="flex items-center justify-between gap-2 text-xs p-2 rounded-lg border bg-muted/20"
+                          className="flex items-center justify-between gap-2 text-xs p-2.5 rounded-lg border bg-muted/20"
                         >
-                          <div className="min-w-0">
-                            <span className="font-medium capitalize text-foreground">
-                              {idea.term}
-                            </span>
-                            {idea.category && (
-                              <span className="text-[10px] text-muted-foreground ml-1.5">
-                                ({idea.category})
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-medium capitalize text-foreground">
+                                {idea.term}
                               </span>
+                              {idea.category && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                                  {idea.category}
+                                </span>
+                              )}
+                            </div>
+                            {idea.cuisines.length > 0 && (
+                              <div className="text-[10px] text-muted-foreground">
+                                {idea.cuisines.join(" · ")}
+                              </div>
                             )}
                           </div>
                           <button
@@ -1735,7 +1745,7 @@ export default function IngredientGraphExplorer({
                             onClick={() => router.push(`/ingredient/${idea.viaIngredient.id}`)}
                             className="text-[11px] text-primary hover:underline shrink-0 cursor-pointer"
                           >
-                            via {idea.viaIngredient.name} ({idea.viaIngredient.relation})
+                            via {idea.viaIngredient.name}
                           </button>
                         </div>
                       ))
