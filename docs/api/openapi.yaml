@@ -162,6 +162,29 @@ paths:
         '404':
           description: Ingredient not found
 
+  /api/ingredients/{id}/discover:
+    get:
+      summary: Discover Cross-Cuisine Uses & New Cooking Ideas
+      description: Resolves an ingredient by UUID, name, or local alias (e.g. 'dehi' -> 'key lime', 'raja ala' -> 'ube') and surfaces cross-cuisine dishes, flavor pairings, and new cooking ideas from botanical relatives and derivatives.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Ingredient UUID, canonical name, or local alias
+        - name: homeCuisine
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional home cuisine to highlight foreign ideas (e.g. 'Sri Lankan')
+      responses:
+        '200':
+          description: Cross-cuisine uses and cooking ideas
+        '404':
+          description: Ingredient not found
+
   /api/ingredients/{id}:
     get:
       summary: Get Single Ingredient Details
