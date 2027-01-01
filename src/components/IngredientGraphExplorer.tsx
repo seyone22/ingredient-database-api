@@ -187,7 +187,23 @@ export default function IngredientGraphExplorer({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // View mode
-  const [viewMode, setViewMode] = useState<"graph" | "matrix">("graph");
+  const [viewMode, setViewMode] = useState<"graph" | "matrix" | "path">("graph");
+  const [pathTarget, setPathTarget] = useState("");
+  const [pathAxes, setPathAxes] = useState<"partOf" | "all">("partOf");
+  const [pathLoading, setPathLoading] = useState(false);
+  const [pathError, setPathError] = useState<string | null>(null);
+  const [pathResult, setPathResult] = useState<{
+    found: boolean;
+    hops: number;
+    from: { id: string; name: string } | null;
+    to: { id: string; name: string } | null;
+    path: Array<{
+      id: string;
+      name: string;
+      edgeType: string | null;
+      direction: "up" | "down" | "lateral" | null;
+    }>;
+  } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchFilter, setSearchFilter] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<
@@ -728,6 +744,34 @@ export default function IngredientGraphExplorer({
     isDraggingRef.current = false;
   };
 
+  const runPathSearch = useCallback(
+    async (targetOverride?: string, axesOverride?: "partOf" | "all") => {
+      const target = (targetOverride ?? pathTarget).trim();
+      const axes = axesOverride ?? pathAxes;
+      if (!target) return;
+      setPathLoading(true);
+      setPathError(null);
+      try {
+        const res = await fetch(
+          `/api/ingredients/path?from=${encodeURIComponent(ingredientId)}&to=${encodeURIComponent(target)}&axes=${encodeURIComponent(axes)}`,
+        );
+        const data = await res.json();
+        if (!res.ok) {
+          setPathError(data?.error || data?.message || "Failed to find path");
+          setPathResult(null);
+        } else {
+          setPathResult(data);
+        }
+      } catch (err: any) {
+        setPathError(err?.message || "Network error");
+        setPathResult(null);
+      } finally {
+        setPathLoading(false);
+      }
+    },
+    [ingredientId, pathTarget, pathAxes],
+  );
+
   // Close fullscreen on ESC key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -853,6 +897,20 @@ export default function IngredientGraphExplorer({
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Cluster Matrix</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setViewMode("path")}
+              className={cn(
+                "h-7 px-2.5 text-xs font-medium rounded-md gap-1.5",
+                viewMode === "path"
+                  ? "bg-background shadow-xs text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <GitBranch className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Path Finder</span>
             </Button>
           </div>
 
@@ -1198,7 +1256,7 @@ export default function IngredientGraphExplorer({
             </div>
           </div>
         </div>
-      ) : (
+      ) : viewMode === "matrix" ? (
         /* CLUSTER MATRIX VIEW: Structured Multi-Column Grid */
         <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 bg-muted/5 max-h-[640px] overflow-y-auto">
           {activeCategories.map((cat) => {
@@ -1310,6 +1368,158 @@ export default function IngredientGraphExplorer({
               </div>
             );
           })}
+        </div>
+      ) : (
+        /* PATH FINDER VIEW */
+        <div className="p-5 bg-muted/5 space-y-5 min-h-[360px]">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runPathSearch();
+            }}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+          >
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-muted/40 text-xs font-medium shrink-0">
+              <span className="text-muted-foreground">From:</span>
+              <span className="capitalize font-semibold text-foreground">
+                {ingredientName}
+              </span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground hidden sm:block shrink-0" />
+            <Input
+              type="text"
+              placeholder="Target ingredient (e.g. coffee, milk, eggplant, food)..."
+              value={pathTarget}
+              onChange={(e) => setPathTarget(e.target.value)}
+              className="h-9 text-xs bg-background flex-1"
+            />
+            <div className="flex items-center bg-muted p-0.5 rounded-lg border shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setPathAxes("partOf");
+                  if (pathTarget.trim()) runPathSearch(pathTarget, "partOf");
+                }}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer",
+                  pathAxes === "partOf"
+                    ? "bg-background shadow-xs text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Botanical (partOf)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPathAxes("all");
+                  if (pathTarget.trim()) runPathSearch(pathTarget, "all");
+                }}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer",
+                  pathAxes === "all"
+                    ? "bg-background shadow-xs text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                All Relations
+              </button>
+            </div>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={pathLoading || !pathTarget.trim()}
+              className="h-9 px-4 text-xs font-semibold shrink-0"
+            >
+              {pathLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+              ) : (
+                <Network className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Find Path
+            </Button>
+          </form>
+
+          <div className="flex items-center gap-1.5 flex-wrap text-xs">
+            <span className="text-muted-foreground mr-1">Try:</span>
+            {["coffee", "chocolate", "milk", "eggplant", "food"].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setPathTarget(preset);
+                  runPathSearch(preset);
+                }}
+                className="px-2.5 py-0.5 rounded-full border bg-background hover:bg-muted text-foreground capitalize cursor-pointer transition-colors"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
+          {pathError && (
+            <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs">
+              {pathError}
+            </div>
+          )}
+
+          {pathResult && !pathResult.found && !pathError && (
+            <div className="p-4 rounded-xl border bg-background text-xs text-muted-foreground">
+              No path found between{" "}
+              <span className="font-semibold text-foreground capitalize">
+                {pathResult.from?.name || ingredientName}
+              </span>{" "}
+              and{" "}
+              <span className="font-semibold text-foreground capitalize">
+                {pathResult.to?.name || pathTarget}
+              </span>{" "}
+              using <code className="font-mono">{pathAxes}</code>.
+            </div>
+          )}
+
+          {pathResult && pathResult.found && (
+            <div className="p-4 rounded-xl border bg-background space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="text-xs font-semibold text-foreground">
+                  Shortest Path ({pathResult.hops}{" "}
+                  {pathResult.hops === 1 ? "hop" : "hops"})
+                </div>
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  axes: {pathAxes}
+                </Badge>
+              </div>
+              <div className="flex items-center flex-wrap gap-2">
+                {pathResult.path.map((step, idx) => (
+                  <React.Fragment key={`${step.id}-${idx}`}>
+                    {idx > 0 && (
+                      <div className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted/60">
+                        <span>
+                          {step.direction === "up"
+                            ? "↑"
+                            : step.direction === "down"
+                              ? "↓"
+                              : "↔"}
+                        </span>
+                        <span>{step.edgeType}</span>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/ingredient/${step.id}`)}
+                      className={cn(
+                        "px-3 py-1.5 rounded-lg border text-xs font-medium capitalize transition-colors cursor-pointer",
+                        idx === 0 || idx === pathResult.path.length - 1
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-muted/30 hover:bg-muted text-foreground",
+                      )}
+                    >
+                      {step.name}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

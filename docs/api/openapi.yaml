@@ -106,6 +106,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/Ingredient'
 
+  /api/ingredients/path:
+    get:
+      summary: Find Shortest Graph Path Between Two Ingredients
+      description: Traverses the FoodOn botanical/origin partOf tree (default) or specified relational axes to find the shortest path between two ingredients (e.g. chocolate to coffee).
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Source ingredient name or UUID (e.g. 'chocolate')
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Target ingredient name or UUID (e.g. 'coffee')
+        - name: axes
+          in: query
+          required: false
+          schema:
+            type: string
+            default: partOf
+          description: Comma-separated axes ('partOf', 'pairsWith', 'derivatives', 'substitutes', 'varieties') or 'all'
+        - name: maxDepth
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+          description: Maximum traversal depth (1-15)
+      responses:
+        '200':
+          description: Shortest path result with nodes and edge directions
+        '400':
+          description: Missing 'from' or 'to' query parameter
+        '404':
+          description: Source or target ingredient not found
+
+  /api/ingredients/{id}/lineage:
+    get:
+      summary: Get FoodOn Botanical/Origin Lineage
+      description: Walks an ingredient's partOf hierarchy upward to the root 'food' node.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Ingredient UUID or canonical name
+      responses:
+        '200':
+          description: Lineage nodes from ingredient up to root 'food'
+        '404':
+          description: Ingredient not found
+
   /api/ingredients/{id}:
     get:
       summary: Get Single Ingredient Details
