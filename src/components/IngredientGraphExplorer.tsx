@@ -187,7 +187,27 @@ export default function IngredientGraphExplorer({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // View mode
-  const [viewMode, setViewMode] = useState<"graph" | "matrix" | "path">("graph");
+  const [viewMode, setViewMode] = useState<"graph" | "matrix" | "path" | "discover">("graph");
+  const [discoverHomeCuisine, setDiscoverHomeCuisine] = useState<string>("Sri Lankan");
+  const [discoverLoading, setDiscoverLoading] = useState(false);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [discoverData, setDiscoverData] = useState<{
+    ingredient: {
+      id: string;
+      name: string;
+      aliases: string[];
+      countries: string[];
+      cuisines: string[];
+      pairsWith: string[];
+    };
+    directUses: Array<{ term: string; category: string | null }>;
+    newIdeasFromRelatives: Array<{
+      term: string;
+      category: string | null;
+      viaIngredient: { id: string; name: string; relation: string };
+      cuisines: string[];
+    }>;
+  } | null>(null);
   const [pathTarget, setPathTarget] = useState("");
   const [pathAxes, setPathAxes] = useState<"partOf" | "usedIn" | "all">("partOf");
   const [pathLoading, setPathLoading] = useState(false);
@@ -773,6 +793,29 @@ export default function IngredientGraphExplorer({
     [ingredientId, pathTarget, pathAxes],
   );
 
+  const fetchDiscoverUses = useCallback(
+    async (homeCuisineOverride?: string) => {
+      const home = homeCuisineOverride !== undefined ? homeCuisineOverride : discoverHomeCuisine;
+      setDiscoverLoading(true);
+      setDiscoverError(null);
+      try {
+        const qs = home.trim() ? `?homeCuisine=${encodeURIComponent(home.trim())}` : "";
+        const res = await fetch(`/api/ingredients/${encodeURIComponent(ingredientId)}/discover${qs}`);
+        const data = await res.json();
+        if (!res.ok) {
+          setDiscoverError(data?.error || data?.message || "Failed to load discovery ideas");
+        } else {
+          setDiscoverData(data);
+        }
+      } catch (err: any) {
+        setDiscoverError(err?.message || "Network error");
+      } finally {
+        setDiscoverLoading(false);
+      }
+    },
+    [ingredientId, discoverHomeCuisine],
+  );
+
   // Close fullscreen on ESC key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -912,6 +955,23 @@ export default function IngredientGraphExplorer({
             >
               <GitBranch className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Path Finder</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setViewMode("discover");
+                if (!discoverData && !discoverLoading) fetchDiscoverUses();
+              }}
+              className={cn(
+                "h-7 px-2.5 text-xs font-medium rounded-md gap-1.5",
+                viewMode === "discover"
+                  ? "bg-background shadow-xs text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Discover Uses</span>
             </Button>
           </div>
 
@@ -1370,7 +1430,7 @@ export default function IngredientGraphExplorer({
             );
           })}
         </div>
-      ) : (
+      ) : viewMode === "path" ? (
         /* PATH FINDER VIEW */
         <div className="p-5 bg-muted/5 space-y-5 min-h-[360px]">
           <form
@@ -1546,6 +1606,142 @@ export default function IngredientGraphExplorer({
                     )}
                   </React.Fragment>
                 ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* DISCOVER USES VIEW */
+        <div className="p-5 bg-muted/5 space-y-5 min-h-[360px]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-primary" />
+                New Ways to Use <span className="capitalize">{ingredientName}</span>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Cross-cuisine dishes, local aliases, and unexpected ideas from botanical relatives.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              <span className="text-muted-foreground">Exclude familiar cuisine:</span>
+              {["Sri Lankan", "Indian", "Japanese", "American", ""].map((c) => (
+                <button
+                  key={c || "none"}
+                  type="button"
+                  onClick={() => {
+                    setDiscoverHomeCuisine(c);
+                    fetchDiscoverUses(c);
+                  }}
+                  className={cn(
+                    "px-2.5 py-1 rounded-full border cursor-pointer transition-colors",
+                    discoverHomeCuisine === c
+                      ? "bg-primary text-primary-foreground border-primary font-semibold"
+                      : "bg-background text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {c || "Show All"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {discoverLoading && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground py-8 justify-center">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Discovering cross-cuisine uses...
+            </div>
+          )}
+
+          {discoverError && (
+            <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs">
+              {discoverError}
+            </div>
+          )}
+
+          {discoverData && !discoverLoading && (
+            <div className="space-y-4">
+              {discoverData.ingredient.aliases.length > 0 && (
+                <div className="p-4 rounded-xl border bg-background space-y-2">
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Also Known As
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {discoverData.ingredient.aliases.map((a) => {
+                      const [label, prov] = a.split(":");
+                      return (
+                        <Badge key={a} variant="secondary" className="text-xs gap-1.5">
+                          <span>{label}</span>
+                          {prov && (
+                            <span className="text-[10px] opacity-70 font-mono">
+                              {prov}
+                            </span>
+                          )}
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl border bg-background space-y-2.5">
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Direct Culinary Uses ({discoverData.directUses.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {discoverData.directUses.length === 0 ? (
+                      <span className="text-xs text-muted-foreground">No direct uses recorded yet.</span>
+                    ) : (
+                      discoverData.directUses.map((u) => (
+                        <Badge key={u.term} variant="outline" className="text-xs capitalize gap-1.5">
+                          <span>{u.term}</span>
+                          {u.category && (
+                            <span className="text-[10px] text-muted-foreground">
+                              ({u.category})
+                            </span>
+                          )}
+                        </Badge>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl border bg-background space-y-2.5">
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    New Ideas from Botanical Relatives ({discoverData.newIdeasFromRelatives.length})
+                  </div>
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {discoverData.newIdeasFromRelatives.length === 0 ? (
+                      <span className="text-xs text-muted-foreground">No additional relative ideas found.</span>
+                    ) : (
+                      discoverData.newIdeasFromRelatives.map((idea) => (
+                        <div
+                          key={`${idea.term}-${idea.viaIngredient.id}`}
+                          className="flex items-center justify-between gap-2 text-xs p-2 rounded-lg border bg-muted/20"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-medium capitalize text-foreground">
+                              {idea.term}
+                            </span>
+                            {idea.category && (
+                              <span className="text-[10px] text-muted-foreground ml-1.5">
+                                ({idea.category})
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/ingredient/${idea.viaIngredient.id}`)}
+                            className="text-[11px] text-primary hover:underline shrink-0 cursor-pointer"
+                          >
+                            via {idea.viaIngredient.name} ({idea.viaIngredient.relation})
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           )}
