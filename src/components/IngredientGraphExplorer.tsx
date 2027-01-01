@@ -189,7 +189,7 @@ export default function IngredientGraphExplorer({
   // View mode
   const [viewMode, setViewMode] = useState<"graph" | "matrix" | "path">("graph");
   const [pathTarget, setPathTarget] = useState("");
-  const [pathAxes, setPathAxes] = useState<"partOf" | "all">("partOf");
+  const [pathAxes, setPathAxes] = useState<"partOf" | "usedIn" | "all">("partOf");
   const [pathLoading, setPathLoading] = useState(false);
   const [pathError, setPathError] = useState<string | null>(null);
   const [pathResult, setPathResult] = useState<{
@@ -200,6 +200,7 @@ export default function IngredientGraphExplorer({
     path: Array<{
       id: string;
       name: string;
+      kind?: "ingredient" | "usedIn" | "culinaryCategory";
       edgeType: string | null;
       direction: "up" | "down" | "lateral" | null;
     }>;
@@ -745,7 +746,7 @@ export default function IngredientGraphExplorer({
   };
 
   const runPathSearch = useCallback(
-    async (targetOverride?: string, axesOverride?: "partOf" | "all") => {
+    async (targetOverride?: string, axesOverride?: "partOf" | "usedIn" | "all") => {
       const target = (targetOverride ?? pathTarget).trim();
       const axes = axesOverride ?? pathAxes;
       if (!target) return;
@@ -1412,6 +1413,21 @@ export default function IngredientGraphExplorer({
               <button
                 type="button"
                 onClick={() => {
+                  setPathAxes("usedIn");
+                  if (pathTarget.trim()) runPathSearch(pathTarget, "usedIn");
+                }}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer",
+                  pathAxes === "usedIn"
+                    ? "bg-background shadow-xs text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Culinary (usedIn)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setPathAxes("all");
                   if (pathTarget.trim()) runPathSearch(pathTarget, "all");
                 }}
@@ -1503,18 +1519,31 @@ export default function IngredientGraphExplorer({
                         <span>{step.edgeType}</span>
                       </div>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/ingredient/${step.id}`)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg border text-xs font-medium capitalize transition-colors cursor-pointer",
-                        idx === 0 || idx === pathResult.path.length - 1
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-muted/30 hover:bg-muted text-foreground",
-                      )}
-                    >
-                      {step.name}
-                    </button>
+                    {step.kind && step.kind !== "ingredient" ? (
+                      <span
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg border text-xs font-medium capitalize",
+                          step.kind === "culinaryCategory"
+                            ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30"
+                            : "bg-muted/50 text-foreground border-dashed",
+                        )}
+                      >
+                        {step.name}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/ingredient/${step.id}`)}
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg border text-xs font-medium capitalize transition-colors cursor-pointer",
+                          idx === 0 || idx === pathResult.path.length - 1
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-muted/30 hover:bg-muted text-foreground",
+                        )}
+                      >
+                        {step.name}
+                      </button>
+                    )}
                   </React.Fragment>
                 ))}
               </div>
