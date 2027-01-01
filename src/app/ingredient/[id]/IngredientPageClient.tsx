@@ -474,17 +474,63 @@ export default function IngredientPageClient({
                     </div>
                     {((ingredient.aliases && ingredient.aliases.length > 0) ||
                       localNames.length > 0) && (
-                      <p className="text-sm md:text-base text-muted-foreground leading-relaxed max-w-3xl">
-                        <span className="font-semibold text-foreground">
-                          Also known as:{" "}
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground max-w-3xl">
+                        <span className="font-semibold text-foreground mr-1">
+                          Also known as:
                         </span>
-                        {[
-                          ...localNames,
-                          ...(formatAliases(ingredient.aliases || [])
-                            ? [formatAliases(ingredient.aliases || [])]
-                            : []),
-                        ].join(", ")}
-                      </p>
+                        {(() => {
+                          const PROV_LABELS: Record<string, string> = {
+                            english_sl: "Sri Lankan English",
+                            west_african: "West African",
+                            scientific: "Scientific",
+                            sinhala: "Sinhala",
+                            tamil: "Tamil",
+                            hindi: "Hindi",
+                            japanese: "Japanese",
+                            korean: "Korean",
+                            chinese: "Chinese",
+                            arabic: "Arabic",
+                            thai: "Thai",
+                            filipino: "Filipino",
+                            indonesian: "Indonesian",
+                            spanish: "Spanish",
+                            french: "French",
+                            portuguese: "Portuguese",
+                            caribbean: "Caribbean",
+                            samoan: "Samoan",
+                            russian: "Russian",
+                          };
+                          const seen = new Set<string>();
+                          const entries: Array<{ label: string; prov: string | null }> = [];
+                          for (const raw of [...localNames, ...(ingredient.aliases || [])]) {
+                            const str = String(raw || "").trim();
+                            if (!str) continue;
+                            const [labelRaw, provRaw] = str.split(":");
+                            const label = labelRaw.trim();
+                            const key = label.toLowerCase();
+                            if (!label || seen.has(key)) continue;
+                            seen.add(key);
+                            const prov = provRaw
+                              ? PROV_LABELS[provRaw.trim().toLowerCase()] || provRaw.trim()
+                              : null;
+                            entries.push({ label, prov });
+                          }
+                          return entries.map(({ label, prov }) => (
+                            <Badge
+                              key={`${label}-${prov || ""}`}
+                              variant="secondary"
+                              className="font-normal text-xs px-2.5 py-0.5 gap-1.5 bg-muted/60 text-foreground/90 border border-border/60"
+                            >
+                              <span>{label}</span>
+                              {prov && (
+                                <span className="text-[10px] text-muted-foreground border-l border-border/80 pl-1.5">
+                                  {prov}
+                                </span>
+                              )}
+                            </Badge>
+                          ));
+                        })()}
+                      </div>
                     )}
                     {geoSummary && (
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-primary/15 bg-primary/[0.035] px-4 py-2.5 text-sm">
